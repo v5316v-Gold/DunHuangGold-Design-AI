@@ -795,11 +795,9 @@ export default function AIDialog({ power, onDeductPower }: AIDialogProps) {
             )}
           </div>
           <div className="flex items-center gap-3 flex-shrink-0">
-            {currentConversation && currentConversation.messages.length > 0 && (
-              <span className="text-[11px] text-[var(--text-muted)] font-mono">
-                {currentConversationTokenUsage.toFixed(1)}k / 1.0M
-              </span>
-            )}
+            <span className="text-[11px] text-[var(--text-muted)] font-mono">
+              {currentConversationTokenUsage.toFixed(1)}k / 1.0M
+            </span>
             <span className="text-xs font-medium text-[var(--text-primary)] truncate max-w-[200px]">
               {currentConversation?.title || '新对话'}
             </span>
@@ -1260,15 +1258,13 @@ export default function AIDialog({ power, onDeductPower }: AIDialogProps) {
 
           {/* 操作按钮 */}
           <div className="space-y-3">
-            {messages.length > 0 && (
-              <button
-                onClick={handleClear}
-                className="w-full py-2.5 text-sm text-[var(--text-secondary)] border border-[var(--border-color)] rounded-lg hover:border-[var(--accent-red)] hover:text-[var(--accent-red)] transition-all flex items-center justify-center gap-2"
-              >
-                <Trash2 className="w-4 h-4" />
-                清空当前对话
-              </button>
-            )}
+            <button
+              onClick={handleClear}
+              className="w-full py-2.5 text-sm text-[var(--text-secondary)] border border-[var(--border-color)] rounded-lg hover:border-[var(--accent-red)] hover:text-[var(--accent-red)] transition-all flex items-center justify-center gap-2"
+            >
+              <Trash2 className="w-4 h-4" />
+              清空当前对话
+            </button>
           </div>
 
           {/* 算力信息 */}

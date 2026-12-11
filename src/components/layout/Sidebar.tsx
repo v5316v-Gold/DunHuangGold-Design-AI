@@ -1,30 +1,45 @@
 'use client';
 
+/**
+ * 左栏工具卡片网格（前端落库一期 2026-12-11，创觉一比一）
+ * 规格：宽 293px、#090909；顶部 COMMAND 区（齿轮金方块 + COMMAND/ONLINE + 折叠按钮）；
+ * 五组金字分组条；卡片每行 2 张约 118×95（图标方块 + 中文名 + 英文大写名），
+ * 选中整卡暗金填充 + 金描边 + 图标方块变实金；6 个新功能带金色「新」角标。
+ * 数据仍走 useFeatures（/api/features 下发开关/分组/排序）；停用功能卡片置灰锁定不可点；
+ * API 无数据（未 seed）时用 23 功能静态兜底，保证局域网首跑可见。
+ */
+
 import { useState, useEffect } from 'react';
 import {
   Mountain,
+  DraftingCompass,
   Box,
   Layers,
+  FileOutput,
   MessageSquare,
   Image,
-  Sparkles,
-  Blend,
   Wand2,
-  Grid3X3,
+  Blend,
   PenTool,
+  Grid3X3,
   Palette,
-  Video,
+  Lightbulb,
+  Sparkles,
+  Shirt,
   Film,
+  Clapperboard,
+  Video,
+  MonitorPlay,
   Eraser,
   Maximize2,
   Droplet,
-  Shirt,
+  Spline,
+  Settings,
   ChevronLeft,
   ChevronRight,
   Menu,
   X,
   Lock,
-  AlertCircle,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -33,52 +48,98 @@ import { isFeatureRegistered } from '@/lib/feature-registry';
 import { preloadFeatureCosts } from '@/lib/feature-costs';
 import { apiClient, API_ROUTES } from '@/lib/api-client';
 
-// 把 feature_id 映射到 lucide 图标（小写 key）
-// 之前错误地写为 ES6 shorthand: { Mountain } -> key="Mountain"
-// 修复后：{ relief: Mountain } -> key="relief"
+// feature_id → lucide 图标（与 scripts/seed-features.ts 的 icon 字段对齐）
 const ICON_MAP: Record<string, LucideIcon> = {
   relief: Mountain,
+  'relief-lines': DraftingCompass,
   image3d: Box,
   '2dto3d': Layers,
+  'jcad-convert': FileOutput,
   dialogue: MessageSquare,
   text2img: Image,
-  refine: Sparkles,
-  blend: Blend,
   oneclick: Wand2,
-  multiview: Grid3X3,
+  blend: Blend,
   sketch: PenTool,
+  multiview: Grid3X3,
   free: Palette,
-  text2video: Video,
+  inspiration: Lightbulb,
+  refine: Sparkles,
+  tryon: Shirt,
   img2video: Film,
+  'img2video-v2': Clapperboard,
+  text2video: Video,
+  'video-sd25': MonitorPlay,
   removebg: Eraser,
   upscale: Maximize2,
   watermark: Droplet,
-  tryon: Shirt,
+  'vector-line': Spline,
 };
 
-// 把 feature_id 映射到中文标签（fallback）
+// feature_id → 中文标签（fallback，与 seed-features.ts 名称一致）
 const LABEL_MAP: Record<string, string> = {
-  relief: '图转浮雕图',
+  relief: '图片转浮雕',
+  'relief-lines': '带线浮雕',
   image3d: '图转3D模型',
-  '2dto3d': '平面转雕塑',
+  '2dto3d': '图像转立体化',
+  'jcad-convert': 'JCAD格式转换',
   dialogue: 'AI对话',
   text2img: '文案生图',
-  refine: '产品精修',
-  blend: '多图融合',
   oneclick: '一键设计',
-  multiview: '生成多视图',
+  blend: '多图融合',
   sketch: '线稿/写实',
+  multiview: '生成多视图',
   free: '自由创作区',
-  text2video: '文生视频',
-  img2video: '图生视频',
+  inspiration: '灵感创作',
+  refine: '产品精修',
+  tryon: '详情页/佩戴',
+  img2video: '图转视频V1',
+  'img2video-v2': '图转视频V2',
+  text2video: 'SD 2.0视频',
+  'video-sd25': 'SD 2.5视频',
   removebg: '移除背景',
-  upscale: '高清放大',
-  watermark: '去除水印',
-  tryon: '佩戴效果',
+  upscale: '模糊变高清',
+  watermark: '一键去水印',
+  'vector-line': '图转矢量线',
 };
 
+// feature_id → 英文大写名（创觉卡片样式）
+const EN_MAP: Record<string, string> = {
+  relief: 'RELIEF PRO',
+  'relief-lines': 'LINED RELIEF',
+  image3d: 'IMAGE TO 3D',
+  '2dto3d': '2D TO 3D',
+  'jcad-convert': 'JCAD CONVERT',
+  dialogue: 'AI CHAT',
+  text2img: 'TEXT TO IMAGE',
+  oneclick: 'ONE-CLICK DESIGN',
+  blend: 'IMAGE FUSION',
+  sketch: 'LINE & REAL',
+  multiview: 'MULTI VIEW',
+  free: 'FREE CREATE',
+  inspiration: 'INSPIRATION',
+  refine: 'RETOUCH',
+  tryon: 'DETAIL & TRYON',
+  img2video: 'IMAGE TO VIDEO',
+  'img2video-v2': 'VIDEO V2',
+  text2video: 'SD VIDEO 2.0',
+  'video-sd25': 'SD VIDEO 2.5',
+  removebg: 'REMOVE BG',
+  upscale: 'UPSCALE',
+  watermark: 'WATERMARK',
+  'vector-line': 'VECTOR LINE',
+};
+
+// 2026-12-09 新增的 6 个功能（卡片「新」角标）
+const NEW_FEATURE_IDS = new Set([
+  'relief-lines',
+  'jcad-convert',
+  'inspiration',
+  'img2video-v2',
+  'video-sd25',
+  'vector-line',
+]);
+
 // kebab-case（/api/features 返回）→ 短 id（feature-registry/组件层）归一化
-// 与 src/lib/api-service.ts 的 featureIdAliases 对齐，并补齐其缺失项
 const FEATURE_ID_ALIAS: Record<string, string> = {
   'image-3d': 'image3d',
   stereo: '2dto3d',
@@ -98,35 +159,46 @@ function normalizeFeatureId(id: string): string {
   return FEATURE_ID_ALIAS[id] || id;
 }
 
-// 把 feature_id 映射到显示分组（前端兜底）
+// 创觉五组（固定顺序）
+const GROUP_ORDER = ['浮雕+3D建模', '灵感与创作', '电商美工', '生成视频', '实用工具'];
+
+// feature_id → 显示分组（前端兜底，与 seed displayGroup 一致）
 function getDisplayGroup(id: string): string {
-  if (['relief', 'image3d', '2dto3d'].includes(id)) return '浮雕圆雕';
-  if (['text2video', 'img2video'].includes(id)) return '生成视频';
-  if (['removebg', 'upscale', 'watermark', 'tryon'].includes(id)) return '实用工具';
-  // dialogue 归入"灵感与创作"，并通过 order=0 在组内排第一
+  if (['relief', 'relief-lines', 'image3d', '2dto3d', 'jcad-convert'].includes(id)) return '浮雕+3D建模';
+  if (['refine', 'tryon'].includes(id)) return '电商美工';
+  if (['img2video', 'img2video-v2', 'text2video', 'video-sd25'].includes(id)) return '生成视频';
+  if (['removebg', 'upscale', 'watermark', 'vector-line'].includes(id)) return '实用工具';
   return '灵感与创作';
 }
 
-// 按 feature id 排序的菜单分组构造
+// /api/features 无数据时的静态兜底（与 seed-features.ts 的 23 功能、sortOrder 一致）
+const FALLBACK_FEATURES: PublicFeature[] = [
+  { id: 'relief', sortOrder: 1 }, { id: 'relief-lines', sortOrder: 2 },
+  { id: 'image3d', sortOrder: 3 }, { id: '2dto3d', sortOrder: 4 },
+  { id: 'jcad-convert', sortOrder: 5 },
+  { id: 'dialogue', sortOrder: 0 }, { id: 'text2img', sortOrder: 6 },
+  { id: 'oneclick', sortOrder: 7 }, { id: 'blend', sortOrder: 8 },
+  { id: 'sketch', sortOrder: 9 }, { id: 'multiview', sortOrder: 10 },
+  { id: 'free', sortOrder: 11 }, { id: 'inspiration', sortOrder: 12 },
+  { id: 'refine', sortOrder: 13 }, { id: 'tryon', sortOrder: 14 },
+  { id: 'img2video', sortOrder: 15 }, { id: 'img2video-v2', sortOrder: 16 },
+  { id: 'text2video', sortOrder: 17 }, { id: 'video-sd25', sortOrder: 18 },
+  { id: 'removebg', sortOrder: 19 }, { id: 'upscale', sortOrder: 20 },
+  { id: 'watermark', sortOrder: 21 }, { id: 'vector-line', sortOrder: 22 },
+].map((f) => ({ ...f, name: LABEL_MAP[f.id], enabled: true }));
+
+// 按创觉五组构造卡片分组（停用功能保留展示，置灰锁定）
 function buildMenuGroups(features: PublicFeature[]) {
-  // 只保留: 有 id + 组件已注册（归一化后）+ 未禁用 的功能
-  // （isFeatureRegistered 保证 Sidebar 与 WorkspacePanel 用同一套 feature_code）
-  const enabled = features
+  const items = features
     .map((f) => ({ ...f, id: normalizeFeatureId(f.id) }))
-    .filter(
-      (f) => f.id && isFeatureRegistered(f.id) && f.enabled !== false
-    );
+    .filter((f) => f.id && isFeatureRegistered(f.id));
   const groups: Record<string, PublicFeature[]> = {};
-  for (const f of enabled) {
-    // W2·优先使用 DB 的 displayGroup,缺失则前端兜底
+  for (const f of items) {
     const group = (f as { displayGroup?: string | null }).displayGroup || getDisplayGroup(f.id);
     if (!groups[group]) groups[group] = [];
     groups[group].push(f);
   }
-  // 固定分组顺序；组内按 features.sortOrder 排序（DB features 表字段名）
-  // （静态 fallback 的 FEATURE_LIST 用 order 字段，DB 用 sortOrder，两者都兼容）
-  const order = ['灵感与创作', '浮雕圆雕', '生成视频', '实用工具'];
-  return order
+  return GROUP_ORDER
     .filter((k) => groups[k]?.length)
     .map((k) => ({
       title: k,
@@ -140,11 +212,11 @@ interface SidebarProps {
   onNavigate?: (path: string) => void;
 }
 
-export default function Sidebar({ activePanel, onPanelChange, onNavigate }: SidebarProps) {
-  // 🔑 L1: 从配置驱动的 hooks（不再硬编码）
+export default function Sidebar({ activePanel, onPanelChange }: SidebarProps) {
   const { features, loading } = useFeatures();
-  // menuGroups 现在从 /api/features 动态计算（保持原视觉）
-  const menuGroups = buildMenuGroups(features);
+  // API 无数据（未 seed / 未登录）时用静态兜底，卡片网格照常呈现
+  const sourceFeatures = !loading && features.length === 0 ? FALLBACK_FEATURES : features;
+  const menuGroups = buildMenuGroups(sourceFeatures);
   const [featuresStatus, setFeaturesStatus] = useState<
     Record<string, { enabled: boolean; reason?: string }>
   >({});
@@ -152,15 +224,13 @@ export default function Sidebar({ activePanel, onPanelChange, onNavigate }: Side
   const [hovering, setHovering] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
 
-  // 响应式：检测屏幕宽度（防抖）
+  // 响应式：窄屏默认折叠
   useEffect(() => {
     let timeoutId: NodeJS.Timeout;
     const handleResize = () => {
       clearTimeout(timeoutId);
       timeoutId = setTimeout(() => {
-        if (window.innerWidth < 768) {
-          setCollapsed(true);
-        }
+        if (window.innerWidth < 768) setCollapsed(true);
       }, 150);
     };
     handleResize();
@@ -178,55 +248,34 @@ export default function Sidebar({ activePanel, onPanelChange, onNavigate }: Side
 
   // 检查所有功能的启用状态（需要登录）
   useEffect(() => {
-    // 安全修复（P0-1）：token 已从 localStorage 移除，改用 /api/auth/me 判断登录态
     const checkAuthAndFetchStatus = async () => {
       try {
-        // 先确认登录态（HttpOnly cookie 鉴权）
         const meRes = await apiClient.get(API_ROUTES.me, { withCredentials: true, auth: false });
-        if (!meRes.success) return; // 未登录时不拉取状态
+        if (!meRes.success) return;
 
-        const fetchFeaturesStatus = async () => {
-          try {
-            // Phase 9.25 · 修复: /api/admin/features-status 已在 Phase 9.24 清理
-            // 改用公共 /api/features(已含 enabled 字段)
-            const result = await apiClient.get<{ features: Array<{ id: string; enabled: boolean; reason?: string }> }>(API_ROUTES.features, { withCredentials: true, auth: false });
-
-            if (result.success) {
-              const status: Record<string, { enabled: boolean; reason?: string }> = {};
-              const list = result.data?.features ?? [];
-              list.forEach((f: { id: string; enabled: boolean; reason?: string }) => {
-                status[f.id] = {
-                  enabled: f.enabled,
-                  reason: f.reason,
-                };
-              });
-              setFeaturesStatus(status);
-            }
-          } catch (error) {
-            console.error('获取功能状态时出错:', error);
-          }
-        };
-
-        await fetchFeaturesStatus();
+        const result = await apiClient.get<{ features: Array<{ id: string; enabled: boolean; reason?: string }> }>(API_ROUTES.features, { withCredentials: true, auth: false });
+        if (result.success) {
+          const status: Record<string, { enabled: boolean; reason?: string }> = {};
+          (result.data?.features ?? []).forEach((f) => {
+            status[normalizeFeatureId(f.id)] = { enabled: f.enabled, reason: f.reason };
+          });
+          setFeaturesStatus(status);
+        }
       } catch (error) {
         console.error('检查登录态失败:', error);
       }
     };
-
     checkAuthAndFetchStatus();
   }, []);
 
-  // 点击菜单项后关闭移动端菜单
   const handlePanelChange = (id: string) => {
     const status = featuresStatus[id];
-    // 只有明确标记为禁用时才阻止（未加载状态时默认放行）
-    if (status && status.enabled === false) {
-      return;
-    }
+    if (status && status.enabled === false) return;
     onPanelChange(id);
     setMobileOpen(false);
   };
 
+  // 库原有交互：折叠后鼠标悬停自动展开（sov 2026-12-11 纠偏保留）
   const isExpanded = !collapsed || hovering;
 
   return (
@@ -234,7 +283,7 @@ export default function Sidebar({ activePanel, onPanelChange, onNavigate }: Side
       {/* 移动端遮罩 */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm md:hidden animate-fade-in"
+          className="fixed inset-0 z-30 bg-black/60 md:hidden animate-fade-in"
           onClick={() => setMobileOpen(false)}
         />
       )}
@@ -242,215 +291,177 @@ export default function Sidebar({ activePanel, onPanelChange, onNavigate }: Side
       {/* 移动端菜单触发按钮 */}
       <button
         onClick={() => setMobileOpen(true)}
-        className="fixed bottom-6 left-4 z-30 md:hidden w-14 h-14 rounded-full bg-gradient-to-br from-[var(--gold)] to-[var(--gold-hover)] text-black shadow-[0_4px_20px_rgba(212,175,55,0.4)] flex items-center justify-center animate-scale-in hover:scale-110 transition-transform"
+        className="fixed bottom-6 left-4 z-30 md:hidden w-14 h-14 rounded-full text-black flex items-center justify-center animate-scale-in"
+        style={{ background: 'var(--cj-generate-gradient)' }}
         aria-label="打开菜单"
       >
         <Menu className="w-6 h-6" />
       </button>
 
-      {/* 侧边栏 */}
+      {/* 左栏：293px 卡片网格 / 折叠 76px 图标卡 */}
       <aside
         suppressHydrationWarning
         className={cn(
-          'h-full flex flex-col overflow-hidden transition-all duration-300 ease-out relative',
-          // 桌面端
+          'h-full flex-col overflow-hidden transition-all duration-300 relative shrink-0',
           'hidden md:flex',
-          isExpanded ? 'w-[260px]' : 'w-[68px]',
-          // 移动端
+          isExpanded ? 'w-[293px]' : 'w-[76px]',
           'fixed md:relative inset-y-0 left-0 z-40',
-          mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+          mobileOpen ? 'flex translate-x-0 w-[293px]' : '-translate-x-full md:translate-x-0'
         )}
         onMouseEnter={() => setHovering(true)}
         onMouseLeave={() => setHovering(false)}
-        style={{
-          background: 'linear-gradient(180deg, var(--bg-secondary) 0%, var(--bg-primary) 100%)',
-        }}
+        style={{ background: 'var(--cj-bg-sidebar)', borderRight: '1px solid var(--cj-border)' }}
       >
-        {/* 顶部金色装饰线 */}
-        <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[var(--gold)] to-transparent opacity-60" />
-
-        {/* 敦煌纹样装饰 - 右上角 */}
-        <div className="absolute top-0 right-0 w-16 h-16 overflow-hidden opacity-20 pointer-events-none">
-          <svg viewBox="0 0 64 64" className="w-full h-full text-[var(--gold)]">
-            <path d="M64 0 Q32 32 0 64" fill="none" stroke="currentColor" strokeWidth="0.5" />
-            <path d="M64 16 Q32 32 16 64" fill="none" stroke="currentColor" strokeWidth="0.5" />
-            <circle cx="48" cy="16" r="8" fill="none" stroke="currentColor" strokeWidth="0.5" />
-          </svg>
-        </div>
-
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-4 min-h-[60px] relative">
-          {/* 左侧金色装饰 */}
-          <div className="absolute left-0 top-4 bottom-4 w-[1px] bg-gradient-to-b from-transparent via-[var(--gold-border)] to-transparent" />
-
-          {isExpanded && (
-            <div className="flex items-center gap-2 animate-fade-in">
-              {/* 渐变短线 + COMMAND（Logo 图已删除） */}
-              <div className="w-8 h-[2px] bg-gradient-to-r from-[var(--gold)] to-transparent rounded-full" />
-              <span className="text-[10px] font-bold text-[var(--text-dim)] tracking-[3px] uppercase">
-                COMMAND
-              </span>
+        {/* COMMAND 区（约 65px） */}
+        <div className={cn('h-[65px] flex items-center shrink-0', isExpanded || mobileOpen ? 'px-4 gap-2.5' : 'justify-center')}>
+          <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ background: 'var(--cj-generate-gradient)' }}>
+            <Settings className="w-5 h-5 text-black" />
+          </div>
+          {(isExpanded || mobileOpen) && (
+            <div className="flex flex-col leading-tight flex-1 min-w-0">
+              <span className="text-sm font-bold text-white tracking-wide">COMMAND</span>
+              <span className="text-[10px] text-[var(--cj-gold)] tracking-[3px]">ONLINE</span>
             </div>
           )}
-
           <button
             onClick={() => {
               setCollapsed(!collapsed);
               setHovering(false);
             }}
             className={cn(
-              'w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-dim)] hover:text-[var(--gold)] hover:bg-[var(--gold-muted)] transition-all duration-200',
-              !isExpanded && 'mx-auto'
+              'w-7 h-7 rounded-lg hidden md:flex items-center justify-center text-[var(--cj-text-secondary)] hover:text-[var(--cj-gold)] transition-colors shrink-0',
+              !isExpanded && 'absolute top-[70px] left-1/2 -translate-x-1/2'
             )}
             title={collapsed ? '展开' : '收起'}
           >
             {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
           </button>
-
-          {/* 移动端关闭按钮 */}
           <button
             onClick={() => setMobileOpen(false)}
-            className="md:hidden w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-dim)] hover:text-[var(--gold)] hover:bg-[var(--gold-muted)] transition-all absolute right-2"
+            className="md:hidden w-7 h-7 rounded-lg flex items-center justify-center text-[var(--cj-text-secondary)]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* 分割线 */}
-        <div className="mx-4 h-[1px] bg-gradient-to-r from-transparent via-[var(--border-color)] to-transparent" />
-
-        {/* Menu Groups */}
-        <div className="flex-1 overflow-y-auto py-3 scrollbar-thin">
-          {!loading && menuGroups.map((group, groupIndex) => (
-            <div key={group.title} className="mb-3">
-              {isExpanded && (
-                <div
-                  className="px-4 py-2 flex items-center gap-2 animate-fade-in"
-                  style={{ animationDelay: `${groupIndex * 50}ms` }}
-                >
-                  <div className="w-3 h-[1px] bg-[var(--gold-border)]" />
-                  <h3 className="text-[10px] font-bold text-[var(--text-dim)] tracking-[2px] uppercase">
-                    {group.title}
-                  </h3>
-                  <div className="flex-1 h-[1px] bg-[var(--border-color)]" />
-                </div>
-              )}
-
-              <div className="flex flex-col gap-0.5 px-2">
-                {group.items.map((item, itemIndex) => {
-                  // 🔑 L1: 配置驱动的 label/icon 查找
-                  const label = item.name || LABEL_MAP[item.id] || item.id;
-                  const labelEn = (item.id || '').toUpperCase();
-                  // 🔧 修复：之前 ICON_MAP key 错误（大写变量名），现在用真实小写 id 查
-                  const Icon = ICON_MAP[item.id] || Sparkles;
-                  const isActive = activePanel === item.id;
-                  const featureStatus = featuresStatus[item.id];
-                  // 未加载时默认启用，避免首屏所有功能都显示为锁定
-                  const isEnabled = featureStatus ? featureStatus.enabled : true;
-
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => handlePanelChange(item.id)}
-                      disabled={!isEnabled}
-                      data-testid={`feature-${item.id}`}
-                      className={cn(
-                        'relative flex items-center gap-3 rounded-lg transition-all duration-200 text-left group',
-                        isExpanded ? 'px-3 py-2.5' : 'px-0 py-3 justify-center',
-                        isEnabled
-                          ? isActive
-                            ? 'bg-gradient-to-r from-[var(--gold-muted)] to-transparent text-[var(--gold)]'
-                            : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]/50 hover:text-[var(--text-primary)]'
-                          : 'text-[var(--text-dim)] cursor-not-allowed opacity-50'
-                      )}
-                      style={{ animationDelay: `${(groupIndex * 50) + (itemIndex * 30)}ms` }}
-                      title={!isExpanded ? `${label}${!isEnabled ? ` (${featureStatus.reason})` : ''}` : undefined}
-                    >
-                      {/* 活动指示器 - 金色光效 */}
-                      {isActive && isEnabled && (
-                        <>
-                          <div className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-8 bg-gradient-to-b from-[var(--gold-bright)] via-[var(--gold)] to-[var(--gold-dark)] rounded-r-full shadow-[0_0_10px_rgba(212,175,55,0.5)]" />
-                          {/* 发光背景 */}
-                          <div className="absolute inset-0 bg-gradient-to-r from-[var(--gold-muted)] to-transparent rounded-lg opacity-50" />
-                        </>
-                      )}
-
-                      <div className={cn(
-                        'relative z-10 flex-shrink-0 transition-all duration-200',
-                        isEnabled && (isActive ? 'text-[var(--gold)]' : 'group-hover:text-[var(--gold)]')
-                      )}>
-                        {!isEnabled ? (
-                          <Lock className="w-5 h-5" />
-                        ) : (
-                          <Icon className="w-5 h-5" />
-                        )}
-                      </div>
-
-                      {isExpanded && (
-                        <div className="relative z-10 flex flex-col gap-0.5 overflow-hidden animate-fade-in flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-medium truncate">{label}</span>
-                            {!isEnabled && (
-                              <AlertCircle className="w-3 h-3 text-[var(--text-dim)] flex-shrink-0" />
+        {/* 卡片网格（独立滚动） */}
+        <div className={cn('flex-1 overflow-y-auto scrollbar-thin pb-4', !isExpanded && !mobileOpen && 'pt-8')}>
+          {!loading && menuGroups.map((group) => (
+            <div key={group.title} className="mb-1">
+              {isExpanded || mobileOpen ? (
+                <>
+                  {/* 分组条：全宽、高 40px、金字居中 */}
+                  <div
+                    className="mx-3 mt-3 mb-3 h-10 rounded-[9px] flex items-center justify-center border border-[var(--cj-border)]"
+                    style={{ background: 'var(--cj-bg-card)' }}
+                  >
+                    <span className="text-sm font-bold text-[var(--cj-gold)]">{group.title}</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 px-3">
+                    {group.items.map((item) => {
+                      const label = LABEL_MAP[item.id] || item.name || item.id;
+                      const Icon = ICON_MAP[item.id] || Sparkles;
+                      const isActive = activePanel === item.id;
+                      const featureStatus = featuresStatus[item.id];
+                      const isEnabled = item.enabled !== false && (featureStatus ? featureStatus.enabled : true);
+                      return (
+                        <button
+                          key={item.id}
+                          onClick={() => handlePanelChange(item.id)}
+                          disabled={!isEnabled}
+                          data-testid={`feature-${item.id}`}
+                          title={!isEnabled ? (featureStatus?.reason || '已停用') : label}
+                          className={cn(
+                            'relative h-[95px] rounded-[11px] border flex flex-col items-center justify-center gap-1.5 px-1 transition-all',
+                            isEnabled
+                              ? isActive
+                                ? 'border-[var(--cj-gold-border)]'
+                                : 'border-[var(--cj-border)] hover:border-[var(--cj-gold-border)] hover:shadow-[0_0_0_1px_rgba(212,175,55,0.25),0_0_12px_rgba(212,175,55,0.12)]'
+                              : 'border-[var(--cj-border)] opacity-40 cursor-not-allowed'
+                          )}
+                          style={{ background: isActive && isEnabled ? 'var(--cj-gold-card-selected-bg)' : 'var(--cj-bg-card)' }}
+                        >
+                          {NEW_FEATURE_IDS.has(item.id) && (
+                            <span className="absolute top-1.5 right-1.5 text-[9px] font-bold text-black bg-[var(--cj-gold)] rounded px-1 leading-4">
+                              新
+                            </span>
+                          )}
+                          <div
+                            className="w-9 h-9 rounded-lg flex items-center justify-center"
+                            style={{ background: isActive && isEnabled ? 'var(--cj-gold)' : 'var(--cj-bg-icon)' }}
+                          >
+                            {!isEnabled ? (
+                              <Lock className="w-5 h-5 text-[var(--cj-text-secondary)]" />
+                            ) : (
+                              <Icon className={cn('w-5 h-5', isActive ? 'text-black' : 'text-[var(--cj-text)]')} strokeWidth={1.5} />
                             )}
                           </div>
-                          <span
-                            className={cn(
-                              'text-[9px] tracking-wider uppercase transition-colors truncate',
-                              isEnabled
-                                ? (isActive ? 'text-[var(--gold)] opacity-70' : 'text-[var(--text-dim)] group-hover:text-[var(--text-muted)]')
-                                : 'text-[var(--text-dim)]'
-                            )}
-                          >
-                            {labelEn}
+                          <span className={cn('text-[13px] leading-tight text-center', isActive && isEnabled ? 'text-[var(--cj-gold)] font-medium' : 'text-white')}>
+                            {label}
                           </span>
-                        </div>
-                      )}
-
-                      {/* 悬停金色光点 */}
-                      {isEnabled && !isActive && (
-                        <div className="absolute left-3 top-1/2 -translate-y-1/2 w-1 h-1 rounded-full bg-[var(--gold)] opacity-0 group-hover:opacity-60 transition-opacity" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+                          <span className="text-[9px] tracking-[1.5px] text-[var(--cj-text-secondary)] uppercase leading-tight text-center">
+                            {EN_MAP[item.id] || item.id.toUpperCase()}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : (
+                /* 折叠态：图标卡单列，分组细线分隔 */
+                <div className="flex flex-col items-center gap-2 px-2">
+                  <div className="w-8 h-px bg-[var(--cj-border)] my-1" />
+                  {group.items.map((item) => {
+                    const label = LABEL_MAP[item.id] || item.name || item.id;
+                    const Icon = ICON_MAP[item.id] || Sparkles;
+                    const isActive = activePanel === item.id;
+                    const featureStatus = featuresStatus[item.id];
+                    const isEnabled = item.enabled !== false && (featureStatus ? featureStatus.enabled : true);
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => handlePanelChange(item.id)}
+                        disabled={!isEnabled}
+                        data-testid={`feature-${item.id}`}
+                        title={!isEnabled ? `${label}（已停用）` : label}
+                        className={cn(
+                          'relative w-12 h-12 rounded-[11px] border flex items-center justify-center transition-all',
+                          isEnabled
+                            ? isActive
+                              ? 'border-[var(--cj-gold-border)]'
+                              : 'border-[var(--cj-border)] hover:border-[var(--cj-gold-border)]'
+                            : 'border-[var(--cj-border)] opacity-40 cursor-not-allowed'
+                        )}
+                        style={{ background: isActive && isEnabled ? 'var(--cj-gold-card-selected-bg)' : 'var(--cj-bg-card)' }}
+                      >
+                        {NEW_FEATURE_IDS.has(item.id) && (
+                          <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-[var(--cj-gold)]" />
+                        )}
+                        {!isEnabled ? (
+                          <Lock className="w-5 h-5 text-[var(--cj-text-secondary)]" />
+                        ) : (
+                          <Icon className={cn('w-5 h-5', isActive ? 'text-[var(--cj-gold)]' : 'text-[var(--cj-text)]')} strokeWidth={1.5} />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           ))}
         </div>
 
-        {/* 底部区域 */}
-        <div className="relative mt-auto">
-          {/* 顶部金色装饰线 */}
-          <div className="mx-4 h-[1px] bg-gradient-to-r from-transparent via-[var(--border-color)] to-transparent mb-3" />
-
-          {/* 底部状态区域 */}
-          <div className="px-4 py-4">
-            <div className={cn(
-              'flex items-center gap-2 text-xs',
-              !isExpanded && 'justify-center'
-            )}>
-              {isExpanded ? (
-                <>
-                  {/* 敦煌卷草纹装饰 */}
-                  <svg viewBox="0 0 24 24" className="w-4 h-4 text-[var(--gold)] opacity-60">
-                    <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm0 18c-4.4 0-8-3.6-8-8s3.6-8 8-8 8 3.6 8 8-3.6 8-8 8z" fill="currentColor" opacity="0.3"/>
-                    <circle cx="12" cy="12" r="3" fill="currentColor"/>
-                  </svg>
-                  <span className="text-[var(--text-dim)]">系统运行正常</span>
-                  <div className="ml-auto flex items-center gap-1.5">
-                    <div className="w-2 h-2 rounded-full bg-[var(--success)] animate-pulse shadow-[0_0_8px_rgba(74,154,122,0.5)]" />
-                    <span className="text-[var(--success)] text-[10px]">ONLINE</span>
-                  </div>
-                </>
-              ) : (
-                <div className="w-2 h-2 rounded-full bg-[var(--success)] animate-pulse shadow-[0_0_8px_rgba(74,154,122,0.5)]" />
-              )}
-            </div>
+        {/* 底部状态 */}
+        <div className="shrink-0 border-t border-[var(--cj-border)] px-4 py-3">
+          <div className={cn('flex items-center gap-2 text-xs', !isExpanded && !mobileOpen && 'justify-center')}>
+            <div className="w-2 h-2 rounded-full bg-[var(--cj-green)] animate-pulse" />
+            {(isExpanded || mobileOpen) && (
+              <>
+                <span className="text-[var(--cj-text-secondary)]">系统运行正常</span>
+                <span className="ml-auto text-[var(--cj-green)] text-[10px] tracking-wider">ONLINE</span>
+              </>
+            )}
           </div>
-
-          {/* 底部金色渐变 */}
-          <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[var(--gold)] to-transparent opacity-40" />
         </div>
       </aside>
     </>

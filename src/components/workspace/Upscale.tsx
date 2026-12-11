@@ -1,27 +1,10 @@
 'use client';
 
-import { Maximize2 } from 'lucide-react';
-import { ImageWorkspace, ImageWorkspaceConfig } from './ImageWorkspace';
-import { WorkspaceProps } from '@/constants/workspace';
-
-const config: ImageWorkspaceConfig = {
-  featureId: 'upscale',
-  title: '高清放大',
-  buttonText: '开始增强',
-  deductReason: '高清放大',
-  downloadPrefix: 'upscale',
-  emptyIcon: <Maximize2 className="w-12 h-12 text-[var(--text-muted)]" />,
-  buttonIcon: <Maximize2 className="w-4 h-4" />,
-  emptyTitle: '上传图片进行高清放大',
-  emptyDesc: '4K超清画质增强',
-  buildApiParams: ({ image, resolution, ratio }) => ({
-    image,
-    scale: resolution === '4K' ? 4 : resolution === '2K' ? 2 : 1,
-    resolution,
-    ratio,
-  }),
-};
+/** 参数区按创觉复测规格 v2 复刻（配置见 panel-configs.tsx，引擎见 ParamWorkspace.tsx） */
+import { ParamWorkspace } from './ParamWorkspace';
+import { upscaleConfig } from './panel-configs';
+import type { WorkspaceProps } from '@/constants/workspace';
 
 export default function Upscale(props: WorkspaceProps) {
-  return <ImageWorkspace {...props} config={config} />;
+  return <ParamWorkspace {...props} config={upscaleConfig} />;
 }

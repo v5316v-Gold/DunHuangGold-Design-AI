@@ -34,6 +34,13 @@ const RemoveBackground = lazy(() => import('@/components/workspace/RemoveBackgro
 const Upscale = lazy(() => import('@/components/workspace/Upscale'));
 const RemoveWatermark = lazy(() => import('@/components/workspace/RemoveWatermark'));
 const TryOnEffect = lazy(() => import('@/components/workspace/TryOnEffect'));
+// 2026-12-09 新增 6 功能（对齐创觉 23 工具，2026-12-11 前端落库一期注册）
+const ReliefLines = lazy(() => import('@/components/workspace/ReliefLines'));
+const JcadConvert = lazy(() => import('@/components/workspace/JcadConvert'));
+const Inspiration = lazy(() => import('@/components/workspace/Inspiration'));
+const Image2VideoV2 = lazy(() => import('@/components/workspace/Image2VideoV2'));
+const VideoSd25 = lazy(() => import('@/components/workspace/VideoSd25'));
+const VectorLine = lazy(() => import('@/components/workspace/VectorLine'));
 
 /**
  * feature_code → 组件 静态映射（唯一真源）
@@ -62,6 +69,12 @@ export const featureComponents: Record<string, ComponentType<WorkspaceProps>> = 
   upscale: Upscale,
   watermark: RemoveWatermark,
   tryon: TryOnEffect,
+  'relief-lines': ReliefLines,
+  'jcad-convert': JcadConvert,
+  inspiration: Inspiration,
+  'img2video-v2': Image2VideoV2,
+  'video-sd25': VideoSd25,
+  'vector-line': VectorLine,
 };
 
 /**

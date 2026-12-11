@@ -5,25 +5,31 @@ import { apiClient, API_ROUTES } from '@/lib/api-client';
 
 const FEATURE_COSTS_STORAGE_KEY = 'dunhuang-feature-costs';
 
-// 默认功能算力配置
+// 默认功能算力配置（与 scripts/seed-features.ts 的 23 功能 cost 对齐，2026-12-11）
 const DEFAULT_FEATURE_COSTS: Record<string, number> = {
   dialogue: 2,
   text2img: 15,
   refine: 20,
   blend: 15,
-  oneclick: 15,
+  oneclick: 20,
   multiview: 20,
   sketch: 15,
   free: 15,
+  inspiration: 15,
   relief: 20,
+  'relief-lines': 20,
   image3d: 30,
+  'jcad-convert': 20,
   removebg: 5,
-  upscale: 5,
+  upscale: 15,
   watermark: 5,
   text2video: 50,
+  'video-sd25': 50,
   img2video: 40,
+  'img2video-v2': 34,
   '2dto3d': 25,
   tryon: 25,
+  'vector-line': 10,
 };
 
 /**

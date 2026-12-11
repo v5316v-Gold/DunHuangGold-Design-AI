@@ -137,21 +137,21 @@ interface PanelEntry {
 const PANELS: PanelEntry[] = [
   { id: 'text2img', title: '文案生图', Component: Text2Image },
   { id: 'dialogue', title: '敦煌 AI 助手', Component: AIDialog },
-  { id: 'relief', title: '图转浮雕图', Component: ReliefDesign },
-  { id: 'image3d', title: '3D 模型', Component: Image3D },
+  { id: 'relief', title: '图片转浮雕', Component: ReliefDesign },
+  { id: 'image3d', title: '图转3D模型', Component: Image3D },
   { id: '2dto3d', title: '主体图片', Component: Dialog2D3D, isHeading: false },
   { id: 'refine', title: '产品精修', Component: ProductRefine },
   { id: 'blend', title: '多图融合', Component: MultiImage },
   { id: 'oneclick', title: '一键设计', Component: OneClickDesign },
   { id: 'multiview', title: '生成多视图', Component: MultiView },
-  { id: 'sketch', title: '线稿转写实', Component: SketchRealistic },
+  { id: 'sketch', title: '线稿/写实', Component: SketchRealistic },
   { id: 'free', title: '自由创作区', Component: FreeCreation },
-  { id: 'text2video', title: '文生视频', Component: Text2Video },
-  { id: 'img2video', title: '图生视频', Component: Image2Video },
+  { id: 'text2video', title: 'SD 2.0 视频', Component: Text2Video },
+  { id: 'img2video', title: '图转视频 V1', Component: Image2Video },
   { id: 'removebg', title: '移除背景', Component: RemoveBackground },
-  { id: 'upscale', title: '高清放大', Component: Upscale },
-  { id: 'watermark', title: '去除水印', Component: RemoveWatermark },
-  { id: 'tryon', title: '佩戴效果', Component: TryOnEffect },
+  { id: 'upscale', title: '画质增强', Component: Upscale },
+  { id: 'watermark', title: '一键去水印', Component: RemoveWatermark },
+  { id: 'tryon', title: '详情页/佩戴', Component: TryOnEffect },
 ];
 
 const defaultProps: WorkspaceProps = { power: 1000, onDeductPower: vi.fn() };
@@ -177,21 +177,21 @@ describe('Stage 2 · 17 个 workspace 面板', () => {
 });
 
 describe('真实反馈 · 主操作按钮状态', () => {
-  it('text2img：空提示词 → 「开始生成」禁用', async () => {
+  it('text2img：空提示词 → 「开始生成」可用（创觉规格：文案生图空提示词可生成）', async () => {
     render(<Text2Image {...defaultProps} />);
     await screen.findByText('文案生图');
-    expect(screen.getByRole('button', { name: /开始生成/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /开始生成/ })).toBeEnabled();
   });
 
-  it('text2video：空描述 → 「生成视频」禁用', async () => {
+  it('text2video：空描述 → 「开始生成」禁用', async () => {
     render(<Text2Video {...defaultProps} />);
-    await screen.findByText('文生视频');
-    expect(screen.getByRole('button', { name: /生成视频/ })).toBeDisabled();
+    await screen.findByText('SD 2.0 视频');
+    expect(screen.getByRole('button', { name: /开始生成/ })).toBeDisabled();
   });
 
   it('img2video：未上传首帧 → 「开始生成」禁用', async () => {
     render(<Image2Video {...defaultProps} />);
-    await screen.findByText('图生视频');
+    await screen.findByText('图转视频 V1');
     expect(screen.getByRole('button', { name: /开始生成/ })).toBeDisabled();
   });
 
@@ -201,9 +201,9 @@ describe('真实反馈 · 主操作按钮状态', () => {
     expect(screen.getByRole('button', { name: /开始生成/ })).toBeDisabled();
   });
 
-  it('upscale（ImageWorkspace）：未上传图片 → 「开始增强」禁用', async () => {
+  it('upscale：未上传图片 → 「开始增强」禁用', async () => {
     render(<Upscale {...defaultProps} />);
-    await screen.findByText('高清放大');
+    await screen.findByText('画质增强');
     expect(screen.getByRole('button', { name: /开始增强/ })).toBeDisabled();
   });
 

@@ -124,7 +124,7 @@ export const FEATURE_DEFINITIONS: Record<string, FeatureDefinition> = {
   },
   'watermark': {
     id: 'watermark',
-    name: '去除水印',
+    name: '一键去水印',
     description: 'AI智能去除图片水印',
     icon: 'Wand2',
     category: 'image',
@@ -137,7 +137,7 @@ export const FEATURE_DEFINITIONS: Record<string, FeatureDefinition> = {
   // ========== 3D类 ==========
   'relief': {
     id: 'relief',
-    name: '浮雕图生成',
+    name: '图片转浮雕',
     description: '生成敦煌风格浮雕效果',
     icon: 'Mountain',
     category: '3d',
@@ -148,7 +148,7 @@ export const FEATURE_DEFINITIONS: Record<string, FeatureDefinition> = {
   },
   'image3d': {
     id: 'image3d',
-    name: '3D模型生成',
+    name: '图转3D模型',
     description: '图片转换为3D模型',
     icon: 'Box',
     category: '3d',
@@ -159,7 +159,7 @@ export const FEATURE_DEFINITIONS: Record<string, FeatureDefinition> = {
   },
   '2dto3d': {
     id: '2dto3d',
-    name: '图像转立体',
+    name: '图像转立体化',
     description: '生成深度立体效果',
     icon: 'Scan',
     category: '3d',
@@ -172,7 +172,7 @@ export const FEATURE_DEFINITIONS: Record<string, FeatureDefinition> = {
   // ========== 视频类 ==========
   'text2video': {
     id: 'text2video',
-    name: '文生视频',
+    name: 'SD 2.0视频',
     description: '文本描述生成视频',
     icon: 'Video',
     category: 'video',
@@ -183,7 +183,7 @@ export const FEATURE_DEFINITIONS: Record<string, FeatureDefinition> = {
   },
   'img2video': {
     id: 'img2video',
-    name: '图生视频',
+    name: '图转视频V1',
     description: '图片生成动态视频',
     icon: 'Film',
     category: 'video',
@@ -211,8 +211,8 @@ export const FEATURE_DEFINITIONS: Record<string, FeatureDefinition> = {
   // 这里补齐 FEATURE_DEFINITIONS + FEATURE_LIST,使其在功能管理、算力配置等统一管线可见
   'tryon': {
     id: 'tryon',
-    name: '佩戴效果',
-    description: 'AI虚拟试戴效果生成(珠宝/服饰/模特佩戴)',
+    name: '详情页/佩戴',
+    description: '电商详情页设计与佩戴效果图',
     icon: 'Shirt',
     category: 'image',
     defaultCloudProvider: 'minimax',
@@ -220,28 +220,101 @@ export const FEATURE_DEFINITIONS: Record<string, FeatureDefinition> = {
     priority: ['cloud', 'local'],
     autoFallback: true,
   },
+  // ========== 创觉覆盖新增 6 功能 (2026-12-11 前端落库第一期) ==========
+  'relief-lines': {
+    id: 'relief-lines',
+    name: '带线浮雕',
+    description: '生成带线稿的浮雕图，导出 VS3D/JDP/DXF/AI',
+    icon: 'DraftingCompass',
+    category: '3d',
+    defaultCloudProvider: 'minimax',
+    defaultLocalProvider: 'comfyui',
+    priority: ['cloud', 'local'],
+    autoFallback: true,
+  },
+  'jcad-convert': {
+    id: 'jcad-convert',
+    name: 'JCAD格式转换',
+    description: 'JCD 文件转换为 STL/OBJ/GLB 模型',
+    icon: 'FileOutput',
+    category: '3d',
+    defaultCloudProvider: 'minimax',
+    defaultLocalProvider: 'comfyui',
+    priority: ['local'],
+    autoFallback: false,
+  },
+  'inspiration': {
+    id: 'inspiration',
+    name: '灵感创作',
+    description: '可选参考图结合提示词自由生成灵感图',
+    icon: 'Lightbulb',
+    category: 'image',
+    defaultCloudProvider: 'minimax',
+    defaultLocalProvider: 'comfyui',
+    priority: ['cloud', 'local'],
+    autoFallback: true,
+  },
+  'img2video-v2': {
+    id: 'img2video-v2',
+    name: '图转视频V2',
+    description: '首尾帧或参考图生成视频',
+    icon: 'Clapperboard',
+    category: 'video',
+    defaultCloudProvider: 'minimax',
+    defaultLocalProvider: 'comfyui',
+    priority: ['cloud', 'local'],
+    autoFallback: false,
+  },
+  'video-sd25': {
+    id: 'video-sd25',
+    name: 'SD 2.5视频',
+    description: '文生/图生视频，支持配音、音效与链式超分',
+    icon: 'MonitorPlay',
+    category: 'video',
+    defaultCloudProvider: 'minimax',
+    defaultLocalProvider: 'comfyui',
+    priority: ['cloud', 'local'],
+    autoFallback: false,
+  },
+  'vector-line': {
+    id: 'vector-line',
+    name: '图转矢量线',
+    description: '图片转 DXF/AI 矢量线，用于激光切割',
+    icon: 'Spline',
+    category: 'image',
+    defaultCloudProvider: 'minimax',
+    defaultLocalProvider: 'comfyui',
+    priority: ['local'],
+    autoFallback: false,
+  },
 };
 
 // ==================== 功能列表 ====================
 
 export const FEATURE_LIST = [
-  { id: 'relief', order: 1 },
-  { id: 'image3d', order: 2 },
-  { id: '2dto3d', order: 3 },
-  { id: 'text2img', order: 4 },
-  { id: 'refine', order: 5 },
-  { id: 'blend', order: 6 },
+  { id: 'dialogue', order: 0 },       // 灵感与创作 组内置顶
+  { id: 'relief', order: 1 },         // 浮雕+3D建模
+  { id: 'relief-lines', order: 2 },
+  { id: 'image3d', order: 3 },
+  { id: '2dto3d', order: 4 },
+  { id: 'jcad-convert', order: 5 },
+  { id: 'text2img', order: 6 },       // 灵感与创作
   { id: 'oneclick', order: 7 },
-  { id: 'multiview', order: 8 },
+  { id: 'blend', order: 8 },
   { id: 'sketch', order: 9 },
-  { id: 'free', order: 10 },
-  { id: 'text2video', order: 11 },
-  { id: 'img2video', order: 12 },
-  { id: 'removebg', order: 13 },
-  { id: 'upscale', order: 14 },
-  { id: 'watermark', order: 15 },
-  { id: 'dialogue', order: 0 },   // 灵感与创作 组内置顶
-  { id: 'tryon', order: 16 },   // 灵感与创作 组内末位（保持 1-16 连续，dialogue=0 置顶）
+  { id: 'multiview', order: 10 },
+  { id: 'free', order: 11 },
+  { id: 'inspiration', order: 12 },
+  { id: 'refine', order: 13 },        // 电商美工
+  { id: 'tryon', order: 14 },
+  { id: 'img2video', order: 15 },     // 生成视频
+  { id: 'img2video-v2', order: 16 },
+  { id: 'text2video', order: 17 },
+  { id: 'video-sd25', order: 18 },
+  { id: 'removebg', order: 19 },      // 实用工具
+  { id: 'upscale', order: 20 },
+  { id: 'watermark', order: 21 },
+  { id: 'vector-line', order: 22 },
 ];
 
 // ==================== 获取功能信息 ===================

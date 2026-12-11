@@ -66,6 +66,24 @@
   --gold-glow: rgba(212, 175, 55, 0.35);
   --gold-border: rgba(212, 175, 55, 0.25);
   --gold-gradient: linear-gradient(135deg, #D4AF37 0%, #F5D76E 50%, #D4AF37 100%);
+
+  /* === 创觉实测纯黑令牌（2026-12-10 采样）===
+     与上方蓝黑系令牌并存：仅顶栏 Header / 侧边栏 Sidebar 卡片网格用 --cj-*；
+     功能面板、后台、画廊、个人中心维持库原有令牌与排版（sov 2026-12-11 纠偏）。 */
+  --cj-bg-header: #060606;            /* 顶栏 */
+  --cj-bg-sidebar: #090909;           /* 左栏 / 历史栏 */
+  --cj-bg-card: #121314;              /* 工具卡片 / 分组条 */
+  --cj-bg-icon: #1A1B1D;              /* 卡片图标方块 */
+  --cj-bg-pill: #1A1A1A;              /* 顶栏深灰胶囊 */
+  --cj-border: #1F2022;               /* 常规边框 */
+  --cj-text: #E5E5E5;                 /* 主文字 */
+  --cj-text-secondary: #8A8F98;       /* 次文字 */
+  --cj-gold: #D4AF37;                 /* 强调金 */
+  --cj-gold-border: #C9A227;          /* 选中描边金 */
+  --cj-gold-selected-bg: #1D1B12;     /* 选中暗金底（选项格） */
+  --cj-gold-card-selected-bg: #393118;/* 选中暗金底（工具卡片） */
+  --cj-green: #22C55E;                /* SYSTEM READY 状态绿 */
+  --cj-generate-gradient: linear-gradient(135deg, #D4AF37 0%, #F5D76E 50%, #D4AF37 100%);
   
   /* === 背景色系 - 墨黑层次 === */
   --bg-primary: #08080A;              /* 主背景 - 深墨黑 */
@@ -1222,4 +1240,20 @@ input[type="range"]:hover::-webkit-slider-thumb {
 
 input[type="range"]:hover::-moz-range-thumb {
   box-shadow: 0 0 10px rgba(200, 164, 92, 0.6);
+}
+
+/* ========================================
+   顶栏胶囊（Header 用，创觉实测全圆角、高约 35px）
+   ======================================== */
+
+/* 顶栏胶囊（全圆角、高约 35px） */
+.cj-pill {
+  height: 35px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  font-size: 13px;
+  white-space: nowrap;
 }

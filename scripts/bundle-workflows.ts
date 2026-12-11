@@ -50,17 +50,24 @@ const SPECS: Spec[] = [
   { featureId: 'multiview', workflowFile: 'text2img.json', description: '生成多视图(共用 text2img workflow)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
   { featureId: 'sketch', workflowFile: 'text2img.json', description: '线稿/写实(共用 text2img workflow)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
   { featureId: 'free', workflowFile: 'text2img.json', description: '自由创作区(共用 text2img workflow)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
-  { featureId: 'relief', workflowFile: 'text2img.json', description: '图转浮雕图(共用 text2img workflow;Qwen 节点替换)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
+  { featureId: 'relief', workflowFile: 'text2img.json', description: '图片转浮雕(共用 text2img workflow;Qwen 节点替换)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
   { featureId: 'image3d', workflowFile: 'text2img.json', description: '图转3D模型(共用 text2img workflow;TripoSplat 替换)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
-  { featureId: '2dto3d', workflowFile: 'text2img.json', description: '平面转雕塑(共用)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
+  { featureId: '2dto3d', workflowFile: 'text2img.json', description: '图像转立体化(共用)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
   { featureId: 'removebg', workflowFile: 'text2img.json', description: '移除背景(共用)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
-  { featureId: 'upscale', workflowFile: 'text2img.json', description: '高清放大(共用)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
-  { featureId: 'watermark', workflowFile: 'text2img.json', description: '去除水印(共用 upscale workflow)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
+  { featureId: 'upscale', workflowFile: 'text2img.json', description: '模糊变高清(共用)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
+  { featureId: 'watermark', workflowFile: 'text2img.json', description: '一键去水印(共用 upscale workflow)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
   // 缺 4 行: 由 bundle-workflows 补上
   { featureId: 'text2img', workflowFile: 'text2img.json', description: '文案生图', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
-  { featureId: 'tryon', workflowFile: 'text2img.json', description: '佩戴效果(共用)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
-  { featureId: 'text2video', workflowFile: 'text2img.json', description: '文生视频(共用,演示阶段)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
-  { featureId: 'img2video', workflowFile: 'text2img.json', description: '图生视频(共用,演示阶段)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
+  { featureId: 'tryon', workflowFile: 'text2img.json', description: '详情页/佩戴(共用)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
+  { featureId: 'text2video', workflowFile: 'text2img.json', description: 'SD 2.0视频(共用,演示阶段)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
+  { featureId: 'img2video', workflowFile: 'text2img.json', description: '图转视频V1(共用,演示阶段)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
+  // 2026-12-09 新增 6 个功能（对齐创觉智能工坊）：暂共用 text2img workflow 占位，真实工作流按改造优先级逐个替换
+  { featureId: 'relief-lines', workflowFile: 'text2img.json', description: '带线浮雕(共用,占位;目标:高度图+矢量线 VS3D/JDP/DXF)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
+  { featureId: 'jcad-convert', workflowFile: 'text2img.json', description: 'JCAD格式转换(共用,占位;目标:.jcd→STL/OBJ/GLB 工程转换,非生图)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
+  { featureId: 'inspiration', workflowFile: 'text2img.json', description: '灵感创作(共用 text2img workflow)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
+  { featureId: 'img2video-v2', workflowFile: 'text2img.json', description: '图转视频V2(共用,演示阶段;目标:首尾帧)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
+  { featureId: 'video-sd25', workflowFile: 'text2img.json', description: 'SD 2.5视频(共用,演示阶段)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
+  { featureId: 'vector-line', workflowFile: 'text2img.json', description: '图转矢量线(共用,占位;目标:DXF/AI 矢量输出,100mm画布/0.05mm留缝)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
 ];
 
 async function main() {
