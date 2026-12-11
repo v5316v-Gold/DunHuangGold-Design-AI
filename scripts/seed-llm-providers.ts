@@ -7,8 +7,14 @@
  * 运行：pnpm tsx scripts/seed-llm-providers.ts
  */
 
-import { db, schema } from '@/db';
-import { eq } from 'drizzle-orm';
+import * as dotenv from 'dotenv';
+import path from 'path';
+
+// 与 scripts/backup-db.ts 等保持一致：显式加载 .env.local（tsx 不会自动加载）
+// 注意：ESM 的 import 会被提升到所有语句之前求值，所以必须先 dotenv，
+// 再在 main() 里动态 import '@/db'（否则 DATABASE_URL 未注入，db 为 null）
+dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
+dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
 const CLOUD_CONNECTIONS_KEY = 'cloud_connections';
 
@@ -41,21 +47,30 @@ const SEED_LLM_CONNS: Record<string, any> = {
     provider: 'deepseek',
     providerLabel: 'DeepSeek',
     apiKey: process.env.DEEPSEEK_API_KEY || '',
-    endpoint: 'https://api.deepseek.com/v1',
-    model: 'deepseek-chat',
+    endpoint: 'https://api.deepseek.com',
+    model: 'deepseek-flash',
     enabled: Boolean(process.env.DEEPSEEK_API_KEY),
     isDefault: false,
     timeout: 60000,
     availableModels: [
-      { id: 'deepseek-chat', label: 'deepseek-chat', enabled: true },
-      { id: 'deepseek-reasoner', label: 'deepseek-reasoner', enabled: true },
-      { id: 'deepseek-v4-pro', label: 'deepseek-v4-pro', enabled: false },
-      { id: 'deepseek-v4-flash', label: 'deepseek-v4-flash', enabled: false },
+      // 现行模型（官方 API 2026-09）
+      { id: 'deepseek-flash', label: 'deepseek-flash (V4.1 · 原生多模态)', enabled: true },
+      { id: 'deepseek-v4-pro', label: 'deepseek-v4-pro (V4 Pro · 1M 上下文)', enabled: true },
+      // 兼容别名：官方暂时路由到 V4.1 Flash
+      { id: 'deepseek-v4-flash', label: 'deepseek-v4-flash (别名 → V4.1 Flash)', enabled: true },
+      { id: 'deepseek-v4-flash-vision-exp', label: 'deepseek-v4-flash-vision-exp (别名 → V4.1 Flash)', enabled: true },
+      // 已停用：2026-07-24 官方下线，调用直接报 model not found
+      { id: 'deepseek-chat', label: 'deepseek-chat (已停用 2026-07-24)', enabled: false },
+      { id: 'deepseek-reasoner', label: 'deepseek-reasoner (已停用 2026-07-24)', enabled: false },
     ],
   },
 };
 
 async function main() {
+  // 动态导入：确保上面的 dotenv.config 已把 DATABASE_URL 注入 process.env
+  const { db, schema } = await import('@/db');
+  const { eq } = await import('drizzle-orm');
+
   if (!db) {
     console.error('❌ 数据库未连接');
     process.exit(1);
