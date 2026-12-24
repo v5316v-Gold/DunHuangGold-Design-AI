@@ -224,6 +224,7 @@ export async function callApi<T = unknown>(
 
     const response = await fetchWithRetry(apiPath, {
       method: 'POST',
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
         ...getAuthHeader(),

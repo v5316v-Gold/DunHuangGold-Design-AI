@@ -59,7 +59,7 @@ export type CloudProvider = 'minimax' | 'deepseek';
 export const CLOUD_PROVIDERS: Record<CloudProvider, { name: string; defaultEndpoint: string; defaultModel: string }> = {
   'minimax': {
     name: 'MiniMax',
-    defaultEndpoint: 'https://api.minimax.chat/v1',
+    defaultEndpoint: 'https://api.minimaxi.com/v1',
     defaultModel: 'image-01',
   },
   'deepseek': {

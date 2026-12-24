@@ -425,7 +425,7 @@ async function handleMinimaxChat(
   options?: { temperature?: number; max_tokens?: number; top_p?: number }
 ) {
   try {
-    const minimaxBaseUrl = process.env.MINIMAX_API_BASE || 'https://api.minimax.chat/v1';
+    const minimaxBaseUrl = process.env.MINIMAX_API_BASE || 'https://api.minimaxi.com/v1';
 
     // 检查最后一条用户消息是否含有多模态内容
     const lastUser = [...messages].reverse().find((m) => m.role === 'user');
@@ -547,7 +547,7 @@ async function handleMinimaxVLM(
 ): Promise<Response> {
   const minimaxHost = process.env.MINIMAX_API_BASE
     ? new URL(process.env.MINIMAX_API_BASE).origin
-    : 'https://api.minimax.chat';
+    : 'https://api.minimaxi.com';
   const vlmUrl = `${minimaxHost}/v1/coding_plan/vlm`;
 
   // 从消息历史中提取最后一条用户消息的图片和文字

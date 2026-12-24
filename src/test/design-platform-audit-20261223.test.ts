@@ -4,7 +4,7 @@
  * - 23 功能在 featureConfigs / FEATURE_API_MAP 注册齐全（新增 6 功能不再断链）
  * - MiniMax 真支持集包含 oneclick/free/inspiration
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { injectParamsToWorkflow } from '@/lib/comfyui-call-service';
 import { FEATURE_LIST } from '@/config/features';
 import { featureConfigs, FEATURE_API_MAP } from '@/config/api-config';
@@ -61,5 +61,37 @@ describe('23 功能注册一致性', () => {
       expect(MINIMAX_SUPPORTED_FEATURES).toContain(id);
       expect(hasMinimaxHandler(id)).toBe(true);
     }
+  });
+});
+
+describe('2026-12-24 真机 401 回归', () => {
+  it('getAuthHeader 不发送旧 localStorage token（cookie 鉴权）', async () => {
+    const store = new Map<string, string>([['dunhuang_token', 'stale.jwt.token']]);
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    });
+    try {
+      const { getAuthHeader } = await import('@/lib/auth-client');
+      expect(getAuthHeader()).toEqual({});
+      expect(store.has('dunhuang_token')).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('文案生图空提示词不可提交', async () => {
+    const { text2imgConfig } = await import('@/components/workspace/panel-configs');
+    const empty = {
+      sel: {}, up: {}, num: {}, sw: {}, chk: {},
+      prompt: { prompt: '   ' },
+    } as never;
+    const filled = {
+      sel: {}, up: {}, num: {}, sw: {}, chk: {},
+      prompt: { prompt: '敦煌金吊坠' },
+    } as never;
+    expect(text2imgConfig.valid(empty)).toBe(false);
+    expect(text2imgConfig.valid(filled)).toBe(true);
   });
 });

@@ -255,7 +255,7 @@ export const text2imgConfig: PanelConfig = {
   emptyTitle: '输入提示词后开始生成图片',
   emptyDesc: 'AI 文案生图引擎就绪',
   groups: [gPrompt('prompt', '提示词', '描述您的创意...'), gRes(3), gRatio()],
-  valid: () => true,
+  valid: (ps) => promptOk(ps, 'prompt'),
 };
 
 export const oneclickConfig: PanelConfig = {

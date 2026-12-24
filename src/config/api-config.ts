@@ -311,7 +311,7 @@ export const PROVIDER_ENDPOINTS: Record<ImageProvider, {
     },
   },
   minimax: {
-    url: 'https://api.minimax.chat/v1/image_generation',
+    url: 'https://api.minimaxi.com/v1/image_generation',
     defaultModel: 'image-01',
     headers: (apiKey) => ({ Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }),
     buildBody: (prompt, options) => ({
@@ -454,7 +454,7 @@ export const VIDEO_PROVIDER_ENDPOINTS: Record<VideoProvider, {
     },
   },
   minimax: {
-    url: 'https://api.minimax.chat/v1/video_generation',
+    url: 'https://api.minimaxi.com/v1/video_generation',
     defaultModel: 'video-01',
     headers: (apiKey) => ({ Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' }),
     buildBody: (options) => ({

@@ -11,13 +11,14 @@ const TOKEN_KEY = 'dunhuang_token';
  * 仅在浏览器环境有效
  */
 export function getAuthHeader(): Record<string, string> {
-  if (typeof window === 'undefined') return {};
-  try {
-    const token = localStorage.getItem(TOKEN_KEY);
-    return token ? { Authorization: `Bearer ${token}` } : {};
-  } catch {
-    return {};
+  // Token lives in the HttpOnly auth_token cookie; fetch sends it same-origin.
+  // Legacy builds stored a JWT in localStorage: sending that stale Bearer token
+  // overrides the valid cookie server-side and every API call returns 401
+  // (verified on the real machine 2026-12-24). Clear it and send no header.
+  if (typeof window !== 'undefined') {
+    try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
   }
+  return {};
 }
 
 /**
@@ -26,7 +27,7 @@ export function getAuthHeader(): Record<string, string> {
 export function isLoggedIn(): boolean {
   if (typeof window === 'undefined') return false;
   try {
-    return !!localStorage.getItem(TOKEN_KEY);
+    return !!localStorage.getItem('dunhuang_user');
   } catch {
     return false;
   }

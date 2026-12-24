@@ -165,11 +165,13 @@ export default function ProfilePage() {
               watermark: '去除水印',
             };
             const items = json.data.map((item: any, idx: number) => {
-              const d = new Date(item.created_at);
+              const d = new Date(item.createdAt || item.created_at);
               const now = new Date();
               let time = '';
               if (d.toDateString() === now.toDateString()) {
                 time = `今天 ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+              } else if (Number.isNaN(d.getTime())) {
+                time = '';
               } else {
                 const diff = Math.floor((now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24));
                 time = diff === 1 ? '昨天' : `${diff}天前`;
