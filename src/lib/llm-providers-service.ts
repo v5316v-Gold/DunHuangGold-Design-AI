@@ -13,6 +13,7 @@
 
 import { db, schema } from '@/db';
 import { eq } from 'drizzle-orm';
+import { readAgentConfig, readProviderKey } from './config-folder';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -106,8 +107,18 @@ export async function listEnabledLLMProviders(): Promise<LLMProvidersResponse> {
 
     const providers = Array.from(providerMap.values());
 
-    // 默认模型：第一个 provider 的第一个 model
-    const defaultModel = providers[0]?.models[0]?.id || 'MiniMax-M3';
+    // 配置文件夹 agent.json 的 MiniMax 模型清单优先（sov 可自编辑切换）
+    const agentCfg = readAgentConfig();
+    const cfgModels = agentCfg.minimax.models;
+    if (cfgModels.length) {
+      const existing = providers.find((p) => p.id === 'minimax');
+      const items = cfgModels.map((id) => ({ id, label: id, available: true }));
+      if (existing) { existing.models = items; existing.count = items.length; existing.available = Boolean(readProviderKey('minimax')); }
+      else providers.unshift({ id: 'minimax', label: 'MiniMax', available: Boolean(readProviderKey('minimax')), count: items.length, models: items });
+    }
+
+    // 默认模型：配置文件夹 minimax.model 优先
+    const defaultModel = agentCfg.minimax.model || providers[0]?.models[0]?.id || 'MiniMax-M3';
 
     return {
       success: true,

@@ -24,7 +24,7 @@ export interface AgentConfig {
   ollama: { baseUrl: string; model: string };
   hermes: { command: string };
   openclaw: { baseUrl: string };
-  minimax: { model: string };
+  minimax: { model: string; models: string[] };
   /** agent.json 是否真实存在并解析成功；false 时为内置默认（未配置） */
   configured: boolean;
   error?: string;
@@ -82,7 +82,7 @@ const DEFAULT_AGENT: Omit<AgentConfig, 'configured' | 'error'> = {
   ollama: { baseUrl: 'http://host.docker.internal:11434', model: 'qwen4-35b-a3b' },
   hermes: { command: 'hermes' },
   openclaw: { baseUrl: 'http://host.docker.internal:18789' },
-  minimax: { model: 'MiniMax-M2.5' },
+  minimax: { model: 'MiniMax-M2.5', models: ['MiniMax-M4', 'MiniMax-M2.5', 'MiniMax-M2.5-highspeed'] },
 };
 
 function asBackend(v: unknown): ChatBackend | null {
@@ -111,7 +111,12 @@ export function readAgentConfig(configDir: string = getConfigDir()): AgentConfig
     },
     hermes: { command: String(v.hermes?.command || DEFAULT_AGENT.hermes.command) },
     openclaw: { baseUrl: String(v.openclaw?.baseUrl || DEFAULT_AGENT.openclaw.baseUrl).replace(/\/$/, '') },
-    minimax: { model: String(v.minimax?.model || DEFAULT_AGENT.minimax.model) },
+    minimax: {
+      model: String(v.minimax?.model || DEFAULT_AGENT.minimax.model),
+      models: Array.isArray(v.minimax?.models) && v.minimax.models.length
+        ? v.minimax.models.map(String)
+        : [...new Set([String(v.minimax?.model || DEFAULT_AGENT.minimax.model), ...DEFAULT_AGENT.minimax.models])],
+    },
     configured: true,
   };
 }
