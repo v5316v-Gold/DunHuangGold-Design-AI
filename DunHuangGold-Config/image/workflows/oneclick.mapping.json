@@ -1,0 +1,45 @@
+{
+  "nodeMapping": {
+    "prompt": [
+      "6",
+      0
+    ],
+    "negativePrompt": [
+      "7",
+      0
+    ],
+    "width": [
+      "5",
+      0
+    ],
+    "height": [
+      "5",
+      1
+    ],
+    "seed": [
+      "11",
+      0
+    ],
+    "inputImage": [
+      "4",
+      0
+    ],
+    "image2": [
+      "14",
+      0
+    ],
+    "image3": [
+      "15",
+      0
+    ]
+  },
+  "defaultParams": {
+    "width": 1024,
+    "height": 1024,
+    "steps": 20,
+    "cfg": 2.5
+  },
+  "fixedParams": {
+    "promptPrefix": "一键设计：基于参考图进行首饰设计再创作，保留敦煌纹样元素，24K黄金材质，产品摄影，正面视图，纯白背景"
+  }
+}

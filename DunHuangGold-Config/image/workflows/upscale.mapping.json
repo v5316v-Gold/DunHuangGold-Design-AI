@@ -1,0 +1,20 @@
+{
+  "nodeMapping": {
+    "inputImage": [
+      "1",
+      0
+    ],
+    "resolution": [
+      "4",
+      0
+    ],
+    "seed": [
+      "4",
+      0
+    ]
+  },
+  "defaultParams": {
+    "resolution": 2048
+  },
+  "fixedParams": {}
+}

@@ -37,7 +37,7 @@ const EXECUTION: Record<string, { mode: string; workflow: string | null; keyProv
   'img2video': { mode: 'ComfyUI/API', workflow: 'W9 H3图生视频', keyProvider: 'seedance', note: '本地H3或云端API' },
   'img2video-v2': { mode: 'ComfyUI/API', workflow: 'W9 首尾帧版', keyProvider: 'seedance', note: '本地H3或云端API' },
   'video-sd25': { mode: 'API', workflow: null, keyProvider: 'seedance', note: '待 provider 选型与 Key' },
-  'dialogue': { mode: '本地LLM/Agent/API', workflow: null, keyProvider: 'minimax', note: '后端由 agents/agent.json 决定' },
+  'dialogue': { mode: '本地LLM/Agent/API', workflow: null, keyProvider: 'minimax', note: '后端由 agent/agent.json 决定' },
 };
 
 export async function GET(request: Request) {
@@ -50,18 +50,27 @@ export async function GET(request: Request) {
   }
 
   const scan = scanConfigFolder();
-  const placedWorkflows = new Set(scan.workflows.map((w) => w.featureId));
+  const placed = new Map(scan.workflows.map((w) => [w.featureId, w]));
+  const VIDEO = new Set(['text2video', 'img2video', 'img2video-v2', 'video-sd25']);
 
   const features = featureConfigs.map((f) => {
     const exec = EXECUTION[f.id] || { mode: '未登记', workflow: null, keyProvider: null, note: '' };
+    const category = f.id === 'dialogue' ? 'agent' : VIDEO.has(f.id) ? 'video' : 'image';
+    const placedWf = placed.get(f.id);
+    /** 来源：配置文件夹（JSON+mapping 齐）/ 数据库绑定 / 未配置 */
+    const source = f.id === 'dialogue'
+      ? (scan.agent.configured ? 'config' : 'none')
+      : placedWf?.hasMapping ? 'config' : exec.workflow ? 'database' : 'none';
     return {
       id: f.id,
       name: f.name,
       group: f.group,
+      category,
+      source,
       mode: exec.mode,
       workflow: exec.workflow,
-      /** workflows/<id>.json 是否已放入配置文件夹（未放 = 沿用数据库绑定） */
-      workflowFilePlaced: placedWorkflows.has(f.id),
+      /** image|video/workflows/<id>.json 是否已放入配置文件夹 */
+      workflowFilePlaced: !!placedWf,
       keyProvider: exec.keyProvider,
       /** null = 该功能不依赖 Key；boolean = keys 文件或 env 是否已配置（不含内容） */
       keyConfigured: exec.keyProvider ? readProviderKey(exec.keyProvider).length > 0 : null,

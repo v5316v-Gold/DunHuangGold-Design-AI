@@ -1,10 +1,20 @@
 # DunHuangGold-Config 配置文件夹
 
-平台后台「配置中心」扫描本目录。路径可在后台设置，默认项目内本目录。
+部署配置按三类分开，一眼看清、自己升级换文件即可，不用改代码：
 
-- `models/` 模型文件，或放联接/快捷方式指向 ComfyUI 的 models 目录
-- `workflows/` 每功能一个 API 格式工作流 JSON + 同名 `.mapping.json` 参数映射
-- `keys/` API Key 识别文件：一个 provider 一个文件（如 `minimax.key`），
-  纯文本一行 Key。本目录已被 .gitignore 排除，Key 不进 Git、不回显界面。
-- `agents/agent.json` AI对话后端选择：ollama | hermes | openclaw | minimax
-- `config.json` 总开关：ComfyUI 地址、执行器顺序、功能启用/禁用
+| 目录 | 是什么 | 里面放什么 |
+|---|---|---|
+| `image/` | 生图 | `workflows/` 每功能工作流+映射，`models/` 生图模型 |
+| `video/` | 生视频 | `workflows/` 每功能工作流+映射，`models/` 视频模型 |
+| `agent/` | Agent对话 | `agent.json` 后端选择（Ollama/Hermes/OpenClaw/MiniMax） |
+| `keys/` | API Key | 一个 provider 一个 `.key` 文件，一行 Key（不进 Git、不回显） |
+| `config.json` | 总开关 | ComfyUI 地址、执行器顺序 |
+
+## 自己升级工作流（三步）
+1. 在 ComfyUI 里调好工作流，导出 **API 格式** JSON。
+2. 覆盖 `image/workflows/<功能ID>.json`（视频放 `video/workflows/`）；
+   节点编号变了就同步改同名 `<功能ID>.mapping.json` 的 nodeMapping。
+3. 重启 worker（或重建容器）后到后台「配置中心」确认来源显示「配置文件夹」，
+   再用该功能出一次图验收。删掉这两个文件即回落数据库绑定。
+
+配置文件夹里有工作流+mapping 的功能优先用配置文件夹，没有的沿用数据库绑定。

@@ -132,15 +132,18 @@ describe('配置文件夹扫描（2026-12-24 第一阶段）', () => {
     const { scanConfigFolder, readAgentConfig, readProviderKey } = await import('@/lib/config-folder');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dhg-config-'));
     try {
-      fs.mkdirSync(path.join(dir, 'keys')); fs.mkdirSync(path.join(dir, 'workflows'));
-      fs.mkdirSync(path.join(dir, 'models')); fs.mkdirSync(path.join(dir, 'agents'));
+      fs.mkdirSync(path.join(dir, 'keys'));
+      fs.mkdirSync(path.join(dir, 'image', 'workflows'), { recursive: true });
+      fs.mkdirSync(path.join(dir, 'image', 'models'), { recursive: true });
+      fs.mkdirSync(path.join(dir, 'video', 'workflows'), { recursive: true });
+      fs.mkdirSync(path.join(dir, 'agent'));
       fs.writeFileSync(path.join(dir, 'keys', 'minimax.key'), 'SECRET-KEY-DO-NOT-LEAK\n');
       fs.writeFileSync(path.join(dir, 'keys', 'seedance.key'), '  \n');
-      fs.writeFileSync(path.join(dir, 'workflows', 'text2img.json'), '{}');
-      fs.writeFileSync(path.join(dir, 'workflows', 'text2img.mapping.json'), '{}');
-      fs.writeFileSync(path.join(dir, 'models', 'demo.safetensors'), 'x');
+      fs.writeFileSync(path.join(dir, 'image', 'workflows', 'text2img.json'), '{}');
+      fs.writeFileSync(path.join(dir, 'image', 'workflows', 'text2img.mapping.json'), '{}');
+      fs.writeFileSync(path.join(dir, 'image', 'models', 'demo.safetensors'), 'x');
       fs.writeFileSync(path.join(dir, 'config.json'), '{"comfyui":{"port":8188}}');
-      fs.writeFileSync(path.join(dir, 'agents', 'agent.json'),
+      fs.writeFileSync(path.join(dir, 'agent', 'agent.json'),
         JSON.stringify({ backend: 'hermes', fallbackOrder: ['hermes', 'ollama', 'bogus'],
           ollama: { baseUrl: 'http://host.docker.internal:11434/', model: 'qwen4-35b-a3b' } }));
 
@@ -151,7 +154,10 @@ describe('配置文件夹扫描（2026-12-24 第一阶段）', () => {
         { provider: 'seedance', configured: false },
       ]);
       expect(JSON.stringify(scan)).not.toContain('SECRET-KEY-DO-NOT-LEAK');
-      expect(scan.workflows).toEqual([{ file: 'text2img.json', featureId: 'text2img', hasMapping: true }]);
+      expect(scan.categories.image.workflows).toEqual([{ file: 'text2img.json', featureId: 'text2img', hasMapping: true, category: 'image' }]);
+      expect(scan.categories.video.workflows).toEqual([]);
+      expect(scan.categories.agent).toEqual({ configured: true, backend: 'hermes' });
+      expect(scan.workflows).toEqual(scan.categories.image.workflows);
       expect(scan.models.map((m) => m.file)).toEqual(['demo.safetensors']);
       expect(scan.configJson.present).toBe(true);
 
@@ -216,5 +222,36 @@ describe('第二阶段出图工作流绑定（2026-12-24）', () => {
       { inputImage: ['1', 0], resolution: ['4', 0], seed: ['4', 0] } as never,
       { featureId: 'upscale', inputImage: 'a.png', resolution: '4K' }, {}, {});
     expect(up['4'].inputs.resolution).toBe(4096);
+  });
+});
+
+describe('配置文件夹分类重组与自升级 override（2026-12-24）', () => {
+  it('override 需 JSON+mapping 齐才生效，旧 agents 路径兼容', async () => {
+    const fs = await import('fs'); const os = await import('os'); const path = await import('path');
+    const { readWorkflowOverride, readAgentConfig } = await import('@/lib/config-folder');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dhg-config2-'));
+    try {
+      fs.mkdirSync(path.join(dir, 'image', 'workflows'), { recursive: true });
+      fs.mkdirSync(path.join(dir, 'video', 'workflows'), { recursive: true });
+      fs.mkdirSync(path.join(dir, 'agents'));
+      // 只有 JSON 没有 mapping -> 不生效
+      fs.writeFileSync(path.join(dir, 'image', 'workflows', 'refine.json'), '{"1":{"class_type":"X","inputs":{}}}');
+      expect(readWorkflowOverride('refine', dir)).toBeNull();
+      fs.writeFileSync(path.join(dir, 'image', 'workflows', 'refine.mapping.json'),
+        JSON.stringify({ nodeMapping: { prompt: ['1', 0] }, defaultParams: { width: 512 }, fixedParams: { promptPrefix: '模板' } }));
+      const ov = readWorkflowOverride('refine', dir);
+      expect(ov?.category).toBe('image');
+      expect(ov?.defaultParams).toEqual({ width: 512 });
+      expect(ov?.fixedParams).toEqual({ promptPrefix: '模板' });
+      // 视频类同样可覆盖；不存在的功能返回 null
+      fs.writeFileSync(path.join(dir, 'video', 'workflows', 'text2video.json'), '{"1":{"class_type":"Y","inputs":{}}}');
+      fs.writeFileSync(path.join(dir, 'video', 'workflows', 'text2video.mapping.json'), '{}');
+      expect(readWorkflowOverride('text2video', dir)?.category).toBe('video');
+      expect(readWorkflowOverride('nope', dir)).toBeNull();
+      // 旧 agents/agent.json 兼容
+      fs.writeFileSync(path.join(dir, 'agents', 'agent.json'), JSON.stringify({ backend: 'minimax' }));
+      expect(readAgentConfig(dir).backend).toBe('minimax');
+      expect(readAgentConfig(dir).configured).toBe(true);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 });

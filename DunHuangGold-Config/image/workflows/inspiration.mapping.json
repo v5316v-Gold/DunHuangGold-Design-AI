@@ -1,0 +1,45 @@
+{
+  "nodeMapping": {
+    "prompt": [
+      "6",
+      0
+    ],
+    "negativePrompt": [
+      "7",
+      0
+    ],
+    "width": [
+      "5",
+      0
+    ],
+    "height": [
+      "5",
+      1
+    ],
+    "seed": [
+      "11",
+      0
+    ],
+    "inputImage": [
+      "4",
+      0
+    ],
+    "image2": [
+      "14",
+      0
+    ],
+    "image3": [
+      "15",
+      0
+    ]
+  },
+  "defaultParams": {
+    "width": 1024,
+    "height": 1024,
+    "steps": 20,
+    "cfg": 2.5
+  },
+  "fixedParams": {
+    "promptPrefix": "灵感创作：参考图片的风格与元素进行创意再设计，保留敦煌文化意象，画面完整精致"
+  }
+}

@@ -14,6 +14,7 @@ import { db } from '@/storage/database/db';
 import { memoryDb } from '@/storage/database/memory-db';
 import { comfyuiConfigs, comfyuiConnections } from '@/storage/database/shared/schema';
 import { eq, and } from 'drizzle-orm';
+import { readWorkflowOverride } from './config-folder';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -603,9 +604,24 @@ export async function callComfyUI(options: ComfyUICallOptions): Promise<ComfyUIC
   const hasImage = !!(options.inputImage || options.image ||
     (Array.isArray(options.images) && options.images.length > 0));
   const T2I_FALLBACK = new Set(['oneclick', 'free', 'inspiration', 'tryon']);
-  let workflowConfig = await getWorkflowConfig(featureId);
+  // 配置文件夹覆盖优先（sov 自升级：换 image|video/workflows/<id>.json+mapping 即可）
+  const withOverride = (cfg: WorkflowConfig | null, fid: string): WorkflowConfig | null => {
+    const ov = readWorkflowOverride(fid);
+    if (!ov) return cfg;
+    return {
+      id: cfg?.id || `config-${fid}`,
+      featureId: fid,
+      workflowJson: ov.workflowJson as Record<string, any>,
+      nodeMapping: ov.nodeMapping as WorkflowConfig['nodeMapping'],
+      defaultParams: ov.defaultParams as WorkflowConfig['defaultParams'],
+      fixedParams: ov.fixedParams as WorkflowConfig['fixedParams'],
+      connectionId: cfg?.connectionId || '',
+      enabled: true,
+    };
+  };
+  let workflowConfig = withOverride(await getWorkflowConfig(featureId), featureId);
   if (!hasImage && T2I_FALLBACK.has(featureId) && options.prompt) {
-    const t2i = await getWorkflowConfig('text2img');
+    const t2i = withOverride(await getWorkflowConfig('text2img'), 'text2img');
     if (t2i) {
       workflowConfig = {
         ...t2i,
@@ -660,7 +676,7 @@ export async function callComfyUI(options: ComfyUICallOptions): Promise<ComfyUIC
 
   // 4. 注入参数到工作流
   //    若含 base64 图片，先上传到 ComfyUI 换取文件名（LoadImage 节点需要）
-  let callOptions = { ...options };
+  const callOptions = { ...options };
   // 多图：images 数组逐张上传，前 3 张注入 image1(inputImage)/image2/image3
   // （Qwen-Edit-Plus 上限 3 张参考图；面板允许更多时超出部分不参与，见配置中心说明）
   const rawImages: string[] = [];

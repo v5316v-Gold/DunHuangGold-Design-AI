@@ -12,7 +12,8 @@ import { apiClient } from '@/lib/api-client';
 import { getAuthHeader } from '@/hooks/useAuth';
 
 interface FeatureStatus {
-  id: string; name: string; group: string; mode: string;
+  id: string; name: string; group: string; category: 'image' | 'video' | 'agent';
+  source: 'config' | 'database' | 'none'; mode: string;
   workflow: string | null; workflowFilePlaced: boolean;
   keyProvider: string | null; keyConfigured: boolean | null; note: string;
 }
@@ -23,6 +24,11 @@ interface ScanData {
     agent: { backend: string; fallbackOrder: string[]; configured: boolean; error?: string;
              ollama: { baseUrl: string; model: string }; minimax: { model: string } };
     keys: { provider: string; configured: boolean }[];
+    categories: {
+      image: { workflows: unknown[]; models: unknown[] };
+      video: { workflows: unknown[]; models: unknown[] };
+      agent: { configured: boolean; backend: string };
+    };
     workflows: { file: string; featureId: string; hasMapping: boolean }[];
     models: { file: string; sizeBytes: number }[];
   };
@@ -90,7 +96,7 @@ export default function AdminConfigPage() {
                 <p className="text-sm text-[var(--warning)] mt-1">{scan.agent.error}</p>
               )}
               <p className="text-sm text-[var(--text-muted)] mt-1">
-                切换方法：改 DunHuangGold-Config/agents/agent.json 的 backend（ollama/hermes/openclaw/minimax），无需重启。
+                切换方法：改 DunHuangGold-Config/agent/agent.json 的 backend（ollama/hermes/openclaw/minimax），无需重启。
               </p>
             </div>
             <div className="rounded border border-[var(--border-color)] bg-[var(--bg-card)] p-4">
@@ -110,29 +116,37 @@ export default function AdminConfigPage() {
                 <Workflow className="w-4 h-4 text-[var(--gold)]" /> 工作流 / 模型文件
               </h2>
               <p className="text-sm text-[var(--text-primary)]">
-                workflows/ 已放 {scan.workflows.length} 个，models/ 已放 {scan.models.length} 项。
+                生图 image/：工作流 {scan.categories.image.workflows.length} 个、模型 {scan.categories.image.models.length} 项；
+                生视频 video/：工作流 {scan.categories.video.workflows.length} 个、模型 {scan.categories.video.models.length} 项。
               </p>
               <p className="text-sm text-[var(--text-muted)] mt-1">
-                未放工作流文件的功能沿用数据库绑定；放入 workflows/&lt;功能ID&gt;.json 后在此显示为已放。
+                自己升级：覆盖 image|video/workflows/&lt;功能ID&gt;.json 并同步 .mapping.json，重启 worker 即生效；
+                未放文件的功能沿用数据库绑定。
               </p>
             </div>
           </div>
 
-          <div className="rounded border border-[var(--border-color)] bg-[var(--bg-card)] overflow-x-auto">
+          {([
+            ['image', '生图 image/'],
+            ['video', '生视频 video/'],
+            ['agent', 'Agent对话 agent/'],
+          ] as const).map(([cat, title]) => (
+          <div key={cat} className="rounded border border-[var(--border-color)] bg-[var(--bg-card)] overflow-x-auto mb-6">
+            <h2 className="font-bold text-[var(--text-primary)] p-3 pb-0">{title}</h2>
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-[var(--text-muted)] border-b border-[var(--border-color)]">
                   <th className="p-3">功能</th><th className="p-3">执行方式</th><th className="p-3">工作流</th>
-                  <th className="p-3">工作流文件</th><th className="p-3">Key</th><th className="p-3">备注</th>
+                  <th className="p-3">来源</th><th className="p-3">Key</th><th className="p-3">备注</th>
                 </tr>
               </thead>
               <tbody>
-                {data!.features.map((f) => (
+                {data!.features.filter((f) => f.category === cat).map((f) => (
                   <tr key={f.id} className="border-b border-[var(--border-color)] text-[var(--text-primary)]">
                     <td className="p-3">{f.name}<span className="text-[var(--text-muted)]">（{f.id}）</span></td>
                     <td className="p-3">{f.mode}</td>
                     <td className="p-3">{f.workflow || '—'}</td>
-                    <td className="p-3"><Dot ok={f.workflow ? f.workflowFilePlaced : null} /> {f.workflow ? (f.workflowFilePlaced ? '已放' : '未放（数据库绑定）') : '不适用'}</td>
+                    <td className="p-3"><Dot ok={f.source === 'config' ? true : f.source === 'database' ? null : false} /> {f.source === 'config' ? '配置文件夹' : f.source === 'database' ? '数据库绑定' : '未配置'}</td>
                     <td className="p-3"><Dot ok={f.keyConfigured} /> {f.keyProvider ? `${f.keyProvider} ${f.keyConfigured ? '已配置' : '未配置'}` : '不依赖'}</td>
                     <td className="p-3 text-[var(--text-muted)]">{f.note}</td>
                   </tr>
@@ -140,6 +154,7 @@ export default function AdminConfigPage() {
               </tbody>
             </table>
           </div>
+          ))}
         </>
       )}
     </div>

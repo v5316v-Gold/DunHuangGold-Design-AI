@@ -1,0 +1,37 @@
+{
+  "nodeMapping": {
+    "prompt": [
+      "6",
+      0
+    ],
+    "negativePrompt": [
+      "7",
+      0
+    ],
+    "width": [
+      "5",
+      0
+    ],
+    "height": [
+      "5",
+      1
+    ],
+    "seed": [
+      "11",
+      0
+    ],
+    "inputImage": [
+      "4",
+      0
+    ]
+  },
+  "defaultParams": {
+    "width": 1024,
+    "height": 1024,
+    "steps": 20,
+    "cfg": 2.5
+  },
+  "fixedParams": {
+    "promptPrefix": "产品精修：保持产品主体造型、材质与颜色完全不变，去除瑕疵与杂乱背景，背景改为干净纯白， studio 产品摄影光影，细节锐利高清"
+  }
+}

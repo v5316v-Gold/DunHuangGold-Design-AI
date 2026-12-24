@@ -1,0 +1,37 @@
+{
+  "nodeMapping": {
+    "prompt": [
+      "6",
+      0
+    ],
+    "negativePrompt": [
+      "7",
+      0
+    ],
+    "width": [
+      "5",
+      0
+    ],
+    "height": [
+      "5",
+      1
+    ],
+    "seed": [
+      "11",
+      0
+    ],
+    "inputImage": [
+      "4",
+      0
+    ]
+  },
+  "defaultParams": {
+    "width": 1024,
+    "height": 1024,
+    "steps": 20,
+    "cfg": 2.5
+  },
+  "fixedParams": {
+    "promptPrefix": "生成多视图：同一主体的四视图（正面、侧面、背面、45度角）横向排列，造型材质完全一致，纯白背景，产品摄影"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "nodeMapping": {
+    "prompt": [
+      "4",
+      0
+    ],
+    "negativePrompt": [
+      "4",
+      1
+    ],
+    "width": [
+      "5",
+      0
+    ],
+    "height": [
+      "5",
+      1
+    ],
+    "seed": [
+      "6",
+      0
+    ]
+  },
+  "defaultParams": {
+    "width": 1024,
+    "height": 1024,
+    "steps": 25,
+    "cfg": 1
+  },
+  "fixedParams": {}
+}

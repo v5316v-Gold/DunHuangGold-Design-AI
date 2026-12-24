@@ -113,5 +113,7 @@ e2e/.auth/
 # 本地配置：API Key 与模型文件不进 Git
 DunHuangGold-Config/keys/*
 !DunHuangGold-Config/keys/README.md
-DunHuangGold-Config/models/*
-!DunHuangGold-Config/models/README.md
+DunHuangGold-Config/image/models/*
+!DunHuangGold-Config/image/models/README.md
+DunHuangGold-Config/video/models/*
+!DunHuangGold-Config/video/models/README.md

@@ -2,8 +2,11 @@
  * 配置文件夹扫描（23功能工作流与配置文件夹方案 · 第一阶段，2026-12-24）
  *
  * 配置目录在项目内 DunHuangGold-Config/，容器内只读挂载 /config（CONFIG_DIR）。
- * 结构：config.json / agents/agent.json / keys/<provider>.key /
- *       workflows/<featureId>.json(+.mapping.json) / models/
+ * 分类结构（2026-12-24 重组）：image/ 生图、video/ 生视频、agent/ 对话，
+ * 各含 workflows/<featureId>.json(+.mapping.json) 与 models/；
+ * keys/<provider>.key、config.json 在根。旧 agents/agent.json 兼容兜底。
+ * sov 自升级入口：配置目录放工作流+mapping 即优先于数据库绑定
+ * （readWorkflowOverride），删文件回落数据库。
  *
  * 安全红线：扫描结果只返回 provider 名与是否已配置，绝不返回 Key 内容。
  * Key 原文只有 readProviderKey() 在服务端内部读取。
@@ -27,6 +30,10 @@ export interface AgentConfig {
   error?: string;
 }
 
+export type ConfigCategory = 'image' | 'video' | 'agent';
+export interface WorkflowFileStatus { file: string; featureId: string; hasMapping: boolean; category: 'image' | 'video' }
+export interface ModelFileStatus { file: string; sizeBytes: number; category: 'image' | 'video' }
+
 export interface ConfigFolderScan {
   configDir: string;
   exists: boolean;
@@ -34,8 +41,25 @@ export interface ConfigFolderScan {
   agent: AgentConfig;
   /** 只含 provider 名与状态，绝不含 Key 内容 */
   keys: { provider: string; configured: boolean }[];
-  workflows: { file: string; featureId: string; hasMapping: boolean }[];
-  models: { file: string; sizeBytes: number }[];
+  /** 三类分别扫描：生图/生视频各有 workflows+models，agent 为对话配置 */
+  categories: {
+    image: { workflows: WorkflowFileStatus[]; models: ModelFileStatus[] };
+    video: { workflows: WorkflowFileStatus[]; models: ModelFileStatus[] };
+    agent: { configured: boolean; backend: ChatBackend };
+  };
+  /** 兼容旧调用方：image+video 合并 */
+  workflows: WorkflowFileStatus[];
+  models: ModelFileStatus[];
+}
+
+/** 配置文件夹工作流覆盖（sov 自升级入口）：有 JSON+mapping 且解析成功才返回 */
+export interface WorkflowOverride {
+  featureId: string;
+  category: 'image' | 'video';
+  workflowJson: Record<string, unknown>;
+  nodeMapping: Record<string, unknown>;
+  defaultParams: Record<string, unknown>;
+  fixedParams: Record<string, unknown>;
 }
 
 export function getConfigDir(): string {
@@ -67,9 +91,11 @@ function asBackend(v: unknown): ChatBackend | null {
 
 /** 读取 agents/agent.json；缺失/损坏时返回内置默认并标 configured=false，不冒充已配置。 */
 export function readAgentConfig(configDir: string = getConfigDir()): AgentConfig {
-  const file = readJsonFile(join(configDir, 'agents', 'agent.json'));
+  // 新路径 agent/agent.json 优先，旧 agents/agent.json 兼容兜底
+  let file = readJsonFile(join(configDir, 'agent', 'agent.json'));
+  if (!file.present) file = readJsonFile(join(configDir, 'agents', 'agent.json'));
   if (!file.present || !file.value) {
-    return { ...structuredClone(DEFAULT_AGENT), configured: false, error: file.error || 'agents/agent.json 未找到，使用内置默认（ollama → minimax）' };
+    return { ...structuredClone(DEFAULT_AGENT), configured: false, error: file.error || 'agent/agent.json 未找到，使用内置默认（ollama → minimax）' };
   }
   const v = file.value as Record<string, any>;
   const backend = asBackend(v.backend) || DEFAULT_AGENT.backend;
@@ -105,13 +131,60 @@ export function readProviderKey(provider: string, configDir: string = getConfigD
   return process.env[envName] || '';
 }
 
-/** 扫描整个配置目录。只读，不写任何文件。 */
+function scanCategory(configDir: string, category: 'image' | 'video') {
+  const workflows: WorkflowFileStatus[] = [];
+  const models: ModelFileStatus[] = [];
+  const wfDir = join(configDir, category, 'workflows');
+  if (existsSync(wfDir)) {
+    const names = readdirSync(wfDir).sort();
+    for (const name of names) {
+      if (!name.endsWith('.json') || name.endsWith('.mapping.json')) continue;
+      const featureId = name.slice(0, -5);
+      workflows.push({ file: name, featureId, hasMapping: names.includes(`${featureId}.mapping.json`), category });
+    }
+  }
+  const modelsDir = join(configDir, category, 'models');
+  if (existsSync(modelsDir)) {
+    for (const name of readdirSync(modelsDir).sort()) {
+      if (name === 'README.md') continue;
+      try {
+        const st = statSync(join(modelsDir, name));
+        models.push({ file: name, sizeBytes: st.isDirectory() ? 0 : st.size, category });
+      } catch { /* 跳过不可读项 */ }
+    }
+  }
+  return { workflows, models };
+}
+
+/**
+ * 读配置文件夹工作流覆盖：image/workflows 或 video/workflows 下
+ * <featureId>.json + <featureId>.mapping.json 都在且解析成功才生效，
+ * 否则返回 null 回落数据库绑定（不冒充已配置）。
+ */
+export function readWorkflowOverride(featureId: string, configDir: string = getConfigDir()): WorkflowOverride | null {
+  const safe = featureId.replace(/[^a-zA-Z0-9-]/g, '');
+  if (!safe) return null;
+  for (const category of ['image', 'video'] as const) {
+    const wf = readJsonFile(join(configDir, category, 'workflows', `${safe}.json`));
+    const mapping = readJsonFile(join(configDir, category, 'workflows', `${safe}.mapping.json`));
+    if (!wf.present || !wf.value || !mapping.present || !mapping.value) continue;
+    const m = mapping.value as Record<string, any>;
+    return {
+      featureId: safe,
+      category,
+      workflowJson: wf.value,
+      nodeMapping: (m.nodeMapping || {}) as Record<string, unknown>,
+      defaultParams: (m.defaultParams || {}) as Record<string, unknown>,
+      fixedParams: (m.fixedParams || {}) as Record<string, unknown>,
+    };
+  }
+  return null;
+}
+
+/** 扫描整个配置目录（image/video/agent 三类）。只读，不写任何文件。 */
 export function scanConfigFolder(configDir: string = getConfigDir()): ConfigFolderScan {
   const exists = existsSync(configDir);
   const keys: ConfigFolderScan['keys'] = [];
-  const workflows: ConfigFolderScan['workflows'] = [];
-  const models: ConfigFolderScan['models'] = [];
-
   if (exists) {
     const keysDir = join(configDir, 'keys');
     if (existsSync(keysDir)) {
@@ -126,34 +199,22 @@ export function scanConfigFolder(configDir: string = getConfigDir()): ConfigFold
         keys.push({ provider, configured });
       }
     }
-    const wfDir = join(configDir, 'workflows');
-    if (existsSync(wfDir)) {
-      const names = readdirSync(wfDir).sort();
-      for (const name of names) {
-        if (!name.endsWith('.json') || name.endsWith('.mapping.json')) continue;
-        const featureId = name.slice(0, -5);
-        workflows.push({ file: name, featureId, hasMapping: names.includes(`${featureId}.mapping.json`) });
-      }
-    }
-    const modelsDir = join(configDir, 'models');
-    if (existsSync(modelsDir)) {
-      for (const name of readdirSync(modelsDir).sort()) {
-        if (name === 'README.md') continue;
-        try {
-          const st = statSync(join(modelsDir, name));
-          models.push({ file: name, sizeBytes: st.isDirectory() ? 0 : st.size });
-        } catch { /* 跳过不可读项 */ }
-      }
-    }
   }
-
+  const image = exists ? scanCategory(configDir, 'image') : { workflows: [], models: [] };
+  const video = exists ? scanCategory(configDir, 'video') : { workflows: [], models: [] };
+  const agent = readAgentConfig(configDir);
   return {
     configDir,
     exists,
     configJson: readJsonFile(join(configDir, 'config.json')),
-    agent: readAgentConfig(configDir),
+    agent,
     keys,
-    workflows,
-    models,
+    categories: {
+      image,
+      video,
+      agent: { configured: agent.configured, backend: agent.backend },
+    },
+    workflows: [...image.workflows, ...video.workflows],
+    models: [...image.models, ...video.models],
   };
 }

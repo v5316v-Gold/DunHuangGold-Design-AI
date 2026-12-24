@@ -1,0 +1,43 @@
+{
+  "nodeMapping": {
+    "prompt": [
+      "6",
+      0
+    ],
+    "negativePrompt": [
+      "7",
+      0
+    ],
+    "width": [
+      "5",
+      0
+    ],
+    "height": [
+      "5",
+      1
+    ],
+    "seed": [
+      "11",
+      0
+    ],
+    "inputImage": [
+      "4",
+      0
+    ]
+  },
+  "defaultParams": {
+    "width": 1024,
+    "height": 1024,
+    "steps": 20,
+    "cfg": 2.5
+  },
+  "fixedParams": {
+    "conditionalTemplates": {
+      "param": "mode",
+      "map": {
+        "sketch2real": "线稿转写实：将这张线稿转化为写实产品照片，保持线条结构与造型不变，赋予真实材质、光影与质感，纯白背景",
+        "real2sketch": "写实转线稿：将这张图片转化为黑白线稿，只保留轮廓线与结构线，线条干净流畅，纯白背景，无阴影无灰阶填充"
+      }
+    }
+  }
+}
