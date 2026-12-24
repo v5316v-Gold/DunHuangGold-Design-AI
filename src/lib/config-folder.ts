@@ -82,7 +82,7 @@ const DEFAULT_AGENT: Omit<AgentConfig, 'configured' | 'error'> = {
   ollama: { baseUrl: 'http://host.docker.internal:11434', model: 'qwen4-35b-a3b' },
   hermes: { command: 'hermes' },
   openclaw: { baseUrl: 'http://host.docker.internal:18789' },
-  minimax: { model: 'MiniMax-M2.5', models: ['MiniMax-M4', 'MiniMax-M2.5', 'MiniMax-M2.5-highspeed'] },
+  minimax: { model: 'MiniMax-M4', models: ['MiniMax-M4', 'MiniMax-M4-Highspeed', 'MiniMax-M3.1-Flash', 'MiniMax-M3'] },
 };
 
 function asBackend(v: unknown): ChatBackend | null {

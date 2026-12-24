@@ -505,7 +505,8 @@ async function handleMinimaxChat(
         stream: true,
         use_standard_stream: true,
         reasoning_split: true,
-        ...(options?.thinking_depth === 'low' ? { extra_body: { thinking: { type: 'disabled' } } } : {}),
+        // M4 思考不可关，用 effort 调深度（默认 max 最慢）；低=low 中=medium 高=high
+        effort: options?.thinking_depth === 'high' ? 'high' : options?.thinking_depth === 'medium' ? 'medium' : 'low',
         // LLM 调优参数（来自用户设置面板）
         ...(options?.temperature !== undefined && { temperature: options.temperature }),
         max_tokens: Math.max(options?.max_tokens || 0, 4096), // 思考模型下限，防旧前端存的50截断正文
