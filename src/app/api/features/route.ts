@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { features } from '@/db/schema/features';
 import { FEATURE_DEFINITIONS, FEATURE_LIST } from '@/config/features';
@@ -28,16 +27,27 @@ export async function GET() {
   // 1. 尝试 DB
   try {
     if (db) {
-      const rows = await db
-        .select()
-        .from(features)
-        .where(eq(features.enabled, true));
-      // 过滤敏感字段
-      const safeRows = rows.map(({ cost: _c, workflowId: _w, loras: _l, ...safe }) => safe);
-      if (safeRows.length > 0) {
+      const rows = await db.select().from(features);
+      if (rows.length > 0) {
+        // 以静态 23 功能为基底合并 DB 行：旧库缺行/分组过期时侧边栏仍齐全，
+        // DB 只覆盖开关、分组、排序等运营字段（2026-12-24 真机发现侧边栏只剩14个）。
+        const byId = new Map(rows.map((r) => [r.id, r]));
+        const merged = FEATURE_LIST.map(({ id, order }) => {
+          const base = { ...FEATURE_DEFINITIONS[id], order, sortOrder: order, enabled: true };
+          const row = byId.get(id);
+          if (!row) return base;
+          const { cost: _c, workflowId: _w, loras: _l, ...safe } = row;
+          return {
+            ...base,
+            ...safe,
+            // DB 分组为空时不覆盖前端兜底分组
+            displayGroup: safe.displayGroup ?? undefined,
+            sortOrder: safe.sortOrder ?? order,
+          };
+        });
         return NextResponse.json({
           requestId: reqId(), success: true,
-          data: { features: safeRows, source: 'database' },
+          data: { features: merged, source: 'database-merged-static' },
           error: null,
           meta: {},
         });

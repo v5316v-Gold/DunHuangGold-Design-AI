@@ -194,7 +194,9 @@ function buildMenuGroups(features: PublicFeature[]) {
     .filter((f) => f.id && isFeatureRegistered(f.id));
   const groups: Record<string, PublicFeature[]> = {};
   for (const f of items) {
-    const group = (f as { displayGroup?: string | null }).displayGroup || getDisplayGroup(f.id);
+    const rawGroup = (f as { displayGroup?: string | null }).displayGroup;
+    // DB 旧分组名不在五组内时回落到前端分组，避免整组功能被过滤消失
+    const group = rawGroup && GROUP_ORDER.includes(rawGroup) ? rawGroup : getDisplayGroup(f.id);
     if (!groups[group]) groups[group] = [];
     groups[group].push(f);
   }
@@ -215,7 +217,13 @@ interface SidebarProps {
 export default function Sidebar({ activePanel, onPanelChange }: SidebarProps) {
   const { features, loading } = useFeatures();
   // API 无数据（未 seed / 未登录）时用静态兜底，卡片网格照常呈现
-  const sourceFeatures = !loading && features.length === 0 ? FALLBACK_FEATURES : features;
+  // API 返回不全（旧库缺行）时与静态23功能合并，API 字段优先，保证侧边栏齐全
+  const sourceFeatures = loading
+    ? features
+    : FALLBACK_FEATURES.map((fb) => {
+        const hit = features.find((f) => normalizeFeatureId(f.id) === fb.id);
+        return hit ? { ...fb, ...hit, id: fb.id } : fb;
+      });
   const menuGroups = buildMenuGroups(sourceFeatures);
   const [featuresStatus, setFeaturesStatus] = useState<
     Record<string, { enabled: boolean; reason?: string }>
