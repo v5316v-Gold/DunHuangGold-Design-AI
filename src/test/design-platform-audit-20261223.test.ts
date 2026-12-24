@@ -123,3 +123,53 @@ describe('文案生图 Qwen-Image 2.1 对齐（2026-12-24）', () => {
     expect(out['6'].inputs.positive).toEqual(['4', 0]);
   });
 });
+
+describe('配置文件夹扫描（2026-12-24 第一阶段）', () => {
+  it('扫描 keys/workflows/models 只报状态不泄露 Key，agent.json 正确解析', async () => {
+    const fs = await import('fs');
+    const os = await import('os');
+    const path = await import('path');
+    const { scanConfigFolder, readAgentConfig, readProviderKey } = await import('@/lib/config-folder');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dhg-config-'));
+    try {
+      fs.mkdirSync(path.join(dir, 'keys')); fs.mkdirSync(path.join(dir, 'workflows'));
+      fs.mkdirSync(path.join(dir, 'models')); fs.mkdirSync(path.join(dir, 'agents'));
+      fs.writeFileSync(path.join(dir, 'keys', 'minimax.key'), 'SECRET-KEY-DO-NOT-LEAK\n');
+      fs.writeFileSync(path.join(dir, 'keys', 'seedance.key'), '  \n');
+      fs.writeFileSync(path.join(dir, 'workflows', 'text2img.json'), '{}');
+      fs.writeFileSync(path.join(dir, 'workflows', 'text2img.mapping.json'), '{}');
+      fs.writeFileSync(path.join(dir, 'models', 'demo.safetensors'), 'x');
+      fs.writeFileSync(path.join(dir, 'config.json'), '{"comfyui":{"port":8188}}');
+      fs.writeFileSync(path.join(dir, 'agents', 'agent.json'),
+        JSON.stringify({ backend: 'hermes', fallbackOrder: ['hermes', 'ollama', 'bogus'],
+          ollama: { baseUrl: 'http://host.docker.internal:11434/', model: 'qwen4-35b-a3b' } }));
+
+      const scan = scanConfigFolder(dir);
+      expect(scan.exists).toBe(true);
+      expect(scan.keys).toEqual([
+        { provider: 'minimax', configured: true },
+        { provider: 'seedance', configured: false },
+      ]);
+      expect(JSON.stringify(scan)).not.toContain('SECRET-KEY-DO-NOT-LEAK');
+      expect(scan.workflows).toEqual([{ file: 'text2img.json', featureId: 'text2img', hasMapping: true }]);
+      expect(scan.models.map((m) => m.file)).toEqual(['demo.safetensors']);
+      expect(scan.configJson.present).toBe(true);
+
+      const agent = readAgentConfig(dir);
+      expect(agent.configured).toBe(true);
+      expect(agent.backend).toBe('hermes');
+      expect(agent.fallbackOrder).toEqual(['hermes', 'ollama']);
+      expect(agent.ollama.baseUrl).toBe('http://host.docker.internal:11434');
+      expect(readProviderKey('minimax', dir)).toBe('SECRET-KEY-DO-NOT-LEAK');
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it('目录不存在时明确未配置，不抛错不冒充', async () => {
+    const { scanConfigFolder, readAgentConfig } = await import('@/lib/config-folder');
+    const scan = scanConfigFolder('/nonexistent-dhg-config-dir');
+    expect(scan.exists).toBe(false);
+    expect(scan.keys).toEqual([]);
+    expect(scan.agent.configured).toBe(false);
+    expect(readAgentConfig('/nonexistent-dhg-config-dir').backend).toBe('ollama');
+  });
+});

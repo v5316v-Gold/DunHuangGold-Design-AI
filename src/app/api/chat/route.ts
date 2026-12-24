@@ -10,6 +10,7 @@ import { chatSchema, sanitizeError } from '@/lib/validators';
 import { randomUUID } from 'crypto';
 import { unauthorized } from '@/lib/api-response';
 import { createSseResponse } from '@/lib/sse-server';
+import { readAgentConfig, readProviderKey, CHAT_BACKENDS, type ChatBackend } from '@/lib/config-folder';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -67,15 +68,14 @@ export async function POST(request: NextRequest) {
       logger.info('收到用户消息（纯文本）', { contentLength: String(lastContent ?? '').length });
     }
 
-    // Phase 9.23：默认 provider = hermes（本地 CLI），失败降级 minimax
-        let apiKey = '';
-        const selectedProvider = 'hermes';
-        const selectedModel = 'hermes-default';
-
-        // Hermes 走本机 CLI，无需 API key
-        if (selectedProvider === 'hermes') {
-          apiKey = 'hermes-local';
-        }
+    // 对话后端由 DunHuangGold-Config/agents/agent.json 决定（ollama/hermes/openclaw/minimax），
+    // 前端显式传 provider 时优先；DIALOGUE_RUNTIME=cloud 强制 minimax（兼容旧开关）。
+    const agentConfig = readAgentConfig();
+    const requestedBackend = (CHAT_BACKENDS as string[]).includes(requestedProvider || '')
+      ? (requestedProvider as ChatBackend) : null;
+    const forceCloud = (process.env.DIALOGUE_RUNTIME || '').toLowerCase() === 'cloud';
+    const primaryBackend: ChatBackend = forceCloud ? 'minimax' : (requestedBackend || agentConfig.backend);
+    const backendOrder: ChatBackend[] = [...new Set([primaryBackend, ...agentConfig.fallbackOrder])];
 
     // 系统提示词：用户自定义 > 默认
     const userSystemContent = system_prompt?.trim();
@@ -115,42 +115,31 @@ export async function POST(request: NextRequest) {
     // 生成或使用提供的 conversationId
     const conversationId = requestConversationId || randomUUID();
 
-    if (selectedProvider === 'hermes') {
-      // 本地优先：DIALOGUE_RUNTIME=cloud 或 Hermes 调用失败时降级到 MiniMax
-      const forceCloud = (process.env.DIALOGUE_RUNTIME || '').toLowerCase() === 'cloud';
-      if (forceCloud) {
-        logger.info('DIALOGUE_RUNTIME=cloud，降级到 MiniMax');
-        return await handleMinimaxChat(
-          allMessages,
-          'MiniMax-M2.7-highspeed',
-          process.env.MINIMAX_API_KEY || '',
-          conversationId,
-          { temperature, max_tokens, top_p },
-        );
-      }
+    // 按 backendOrder 依次尝试；全部失败返回每个后端的失败原因，不假回复
+    const failures: string[] = [];
+    for (const backend of backendOrder) {
       try {
-        return await handleHermesChat(allMessages, conversationId);
-      } catch (hermesErr) {
-        logger.warn('Hermes 调用失败，降级到 MiniMax', { error: (hermesErr as Error).message });
+        logger.info('AI对话后端尝试', { backend, configured: agentConfig.configured });
+        if (backend === 'ollama') return await handleOllamaChat(allMessages, conversationId, agentConfig.ollama);
+        if (backend === 'hermes') return await handleHermesChat(allMessages, conversationId);
+        if (backend === 'openclaw') return await handleOpenClawChat(allMessages, conversationId);
         return await handleMinimaxChat(
           allMessages,
-          'MiniMax-M2.7-highspeed',
-          process.env.MINIMAX_API_KEY || '',
+          requestedModel || agentConfig.minimax.model,
+          readProviderKey('minimax'),
           conversationId,
           { temperature, max_tokens, top_p },
         );
+      } catch (err) {
+        const reason = (err as Error).message || String(err);
+        failures.push(`${backend}: ${reason}`);
+        logger.warn('AI对话后端失败，尝试下一个', { backend, error: reason });
       }
-    } else if (selectedProvider === 'openclaw') {
-      // 使用九色鹿 AI 助手
-      return await handleOpenClawChat(allMessages, conversationId);
-    } else {
-      // 使用 Minimax API (默认)
-      return await handleMinimaxChat(allMessages, selectedModel, apiKey, conversationId, {
-        temperature,
-        max_tokens,
-        top_p,
-      });
     }
+    return NextResponse.json(
+      { requestId: reqId(), success: false, error: `AI对话全部后端失败 — ${failures.join('；')}` },
+      { status: 502 }
+    );
 
   } catch (error) {
     // 处理 zod 验证错误
@@ -167,6 +156,63 @@ export async function POST(request: NextRequest) {
   }
 }
 
+
+/** Ollama 本地语言模型（agents/agent.json 的 ollama.baseUrl/model），SSE 格式与其它后端一致 */
+async function handleOllamaChat(
+  messages: any[],
+  conversationId: string,
+  cfg: { baseUrl: string; model: string }
+): Promise<Response> {
+  const flat = messages.map((m) => ({
+    role: m.role,
+    content: typeof m.content === 'string'
+      ? m.content
+      : (Array.isArray(m.content) ? m.content.filter((c: any) => c.type === 'text').map((c: any) => c.text).join('\n') : ''),
+  }));
+  if (messages.some((m) => Array.isArray(m.content) && m.content.some((c: any) => c.type === 'image_url'))) {
+    throw new Error('Ollama 当前模型不支持图片输入');
+  }
+  let response: Response;
+  try {
+    response = await fetch(`${cfg.baseUrl}/api/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: cfg.model, messages: flat, stream: true }),
+      signal: AbortSignal.timeout(120_000),
+    });
+  } catch (err) {
+    throw new Error(`Ollama 连不上 ${cfg.baseUrl}（先确认 Ollama 已启动）: ${(err as Error).message}`);
+  }
+  if (!response.ok || !response.body) {
+    const body = await response.text().catch(() => '');
+    throw new Error(`Ollama 请求失败 (${response.status})，模型 ${cfg.model} 是否已拉取？ ${body.slice(0, 200)}`);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  return createSseResponse({
+    heartbeatMs: 15_000,
+    maxDurationMs: 180_000,
+    produce: async (enqueue) => {
+      enqueue(JSON.stringify({ type: 'conversation_id', conversationId }));
+      let buf = '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const lines = buf.split('\n'); buf = lines.pop() || '';
+        for (const line of lines) {
+          if (!line.trim()) continue;
+          try {
+            const json = JSON.parse(line);
+            const content = json.message?.content || '';
+            if (content) enqueue(JSON.stringify({ content, done: false }));
+          } catch { /* 跳过非 JSON 行 */ }
+        }
+      }
+      enqueue(JSON.stringify({ content: '', done: true }));
+    },
+  });
+}
 
 /**
  * 处理 Hermes Agent 对话（Windows 本机 CLI）
@@ -443,6 +489,9 @@ async function handleMinimaxChat(
       return handleMinimaxVLM(messages, apiKey, conversationId);
     }
 
+    if (!apiKey) {
+      throw new Error('MiniMax Key 未配置（放 DunHuangGold-Config/keys/minimax.key 或设 MINIMAX_API_KEY）');
+    }
     const response = await fetch(`${minimaxBaseUrl}/text/chatcompletion_v2`, {
       method: 'POST',
       headers: {
@@ -462,7 +511,8 @@ async function handleMinimaxChat(
     });
 
     if (!response.ok) {
-      throw new Error('AI 服务暂时不可用，请稍后重试');
+      const body = await response.text().catch(() => '');
+      throw new Error(`MiniMax 请求失败 (${response.status}): ${body.slice(0, 200)}`);
     }
 
     const encoder = new TextEncoder();
