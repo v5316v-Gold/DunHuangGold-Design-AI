@@ -23,7 +23,7 @@ export interface FeatureRoutingConfig {
 }
 
 /** 已知执行器顺序（用于排序/补全兜底链） */
-const KNOWN_ORDER: ExecutorType[] = ['third-party', 'comfyui', 'mock', 'hermes'];
+const KNOWN_ORDER: ExecutorType[] = ['comfyui', 'third-party', 'mock', 'hermes'];
 
 function normalize(value: string): ExecutorType | null {
   // Phase 9.23：兼容新增 'hermes'（AI 对话）
@@ -39,7 +39,7 @@ function normalize(value: string): ExecutorType | null {
 export function decideRouting(
   featureId: string,
   config?: FeatureRoutingConfig | null,
-  defaultChain: ExecutorType[] = ['third-party', 'comfyui', 'mock']
+  defaultChain: ExecutorType[] = ['comfyui', 'third-party', 'mock']
 ): RoutingDecision {
   // 1. DB/seed 配置
   const configuredDefault = config?.defaultExecutor
@@ -59,7 +59,7 @@ export function decideRouting(
   // 2. 默认链
   const [primary, ...rest] = defaultChain;
   return {
-    executorId: primary ?? 'third-party',
+    executorId: primary ?? 'comfyui',
     fallbackChain: rest,
   };
 }
@@ -80,8 +80,8 @@ export async function filterAvailable(
 /** 默认路由（无配置时） */
 export function defaultRouting(): RoutingDecision {
   return {
-    executorId: 'third-party',
-    fallbackChain: ['comfyui', 'mock'],
+    executorId: 'comfyui',
+    fallbackChain: ['third-party', 'mock'],
   };
 }
 

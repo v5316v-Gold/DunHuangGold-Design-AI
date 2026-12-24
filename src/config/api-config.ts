@@ -506,7 +506,7 @@ export const featureConfigs: FeatureConfig[] = [
   { id: 'text2img', name: '文案生图', group: '灵感与创作', apiId: 'image-generate', cost: 15, description: '文字描述生成图片', supportsAIAssistant: true },
   { id: 'refine', name: '产品精修', group: '灵感与创作', apiId: 'image-generate', cost: 20, description: '产品图片优化', supportsAIAssistant: true },
   { id: 'blend', name: '多图融合', group: '灵感与创作', apiId: 'image-generate', cost: 15, description: '多张图片融合', supportsAIAssistant: true },
-  { id: 'oneclick', name: '一键设计', group: '灵感与创作', apiId: 'image-generate', cost: 15, description: '快速生成设计', supportsAIAssistant: true },
+  { id: 'oneclick', name: '一键设计', group: '灵感与创作', apiId: 'image-generate', cost: 20, description: '快速生成设计', supportsAIAssistant: true },
   { id: 'multiview', name: '生成多视图', group: '灵感与创作', apiId: 'image-generate', cost: 20, description: '生成多角度视图', supportsAIAssistant: true },
   { id: 'sketch', name: '线稿/写实', group: '灵感与创作', apiId: 'image-generate', cost: 15, description: '风格转换', supportsAIAssistant: true },
   { id: 'free', name: '自由创作区', group: '灵感与创作', apiId: 'image-generate', cost: 15, description: '自由创作', supportsAIAssistant: true },
@@ -515,7 +515,7 @@ export const featureConfigs: FeatureConfig[] = [
   { id: 'img2video', name: '图生视频', group: '生成视频', apiId: 'video-generate', cost: 40, description: '图片生成视频', supportsAIAssistant: true },
   // 实用工具（4个）
   { id: 'removebg', name: '移除背景', group: '实用工具', apiId: 'image-edit', cost: 5, description: '一键抠图' },
-  { id: 'upscale', name: '高清放大', group: '实用工具', apiId: 'image-edit', cost: 5, description: '图片放大增强' },
+  { id: 'upscale', name: '高清放大', group: '实用工具', apiId: 'image-edit', cost: 15, description: '图片放大增强' },
   { id: 'watermark', name: '去除水印', group: '实用工具', apiId: 'image-edit', cost: 5, description: '智能去水印' },
   // 佩戴效果 (2026-08-03 补齐闭环)
   { id: 'tryon', name: '佩戴效果', group: '实用工具', apiId: 'image-generate', cost: 25, description: 'AI 虚拟试戴效果生成', supportsAIAssistant: true },

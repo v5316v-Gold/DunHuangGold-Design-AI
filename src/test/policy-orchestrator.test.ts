@@ -17,10 +17,10 @@ import { PolicyOrchestrator } from '@/lib/ai/orchestration/policy-orchestrator';
 import type { Executor } from '@/lib/ai/ports/executor.port';
 
 describe('routing-policy · 路由决策', () => {
-  it('无配置 → 默认链 third-party/comfyui/mock', () => {
+  it('无配置 → 默认链 comfyui/third-party/mock（本地优先，sov 2026-12-24）', () => {
     const r = decideRouting('text2img');
-    expect(r.executorId).toBe('third-party');
-    expect(r.fallbackChain).toEqual(['comfyui', 'mock']);
+    expect(r.executorId).toBe('comfyui');
+    expect(r.fallbackChain).toEqual(['third-party', 'mock']);
   });
 
   it('DB 配置优先（defaultExecutor）', () => {
@@ -37,9 +37,9 @@ describe('routing-policy · 路由决策', () => {
       defaultExecutor: 'invalid-executor',
       fallbackExecutors: ['comfyui', 'bogus'],
     });
-    // defaultExecutor 非法 → 回退默认
-    expect(r.executorId).toBe('third-party');
-    expect(r.fallbackChain).toContain('comfyui');
+    // defaultExecutor 非法 → 回退默认（本地 ComfyUI 优先）
+    expect(r.executorId).toBe('comfyui');
+    expect(r.fallbackChain).toContain('third-party');
   });
 });
 
