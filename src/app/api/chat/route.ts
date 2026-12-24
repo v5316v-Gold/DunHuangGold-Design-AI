@@ -503,8 +503,6 @@ async function handleMinimaxChat(
         model: model || 'MiniMax-M2.7-highspeed',
         messages: messages,
         stream: true,
-        use_standard_stream: true,
-        reasoning_split: true,
         // M4 思考不可关，用 effort 调深度（默认 max 最慢）；低=low 中=medium 高=high
         effort: options?.thinking_depth === 'high' ? 'high' : options?.thinking_depth === 'medium' ? 'medium' : 'low',
         // LLM 调优参数（来自用户设置面板）
