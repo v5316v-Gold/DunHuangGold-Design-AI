@@ -505,7 +505,7 @@ async function handleMinimaxChat(
         use_standard_stream: true,
         // LLM 调优参数（来自用户设置面板）
         ...(options?.temperature !== undefined && { temperature: options.temperature }),
-        ...(options?.max_tokens !== undefined && { max_tokens: options.max_tokens }),
+        max_tokens: Math.max(options?.max_tokens || 0, 4096), // 思考模型下限，防旧前端存的50截断正文
         ...(options?.top_p !== undefined && { top_p: options.top_p }),
       }),
     });
@@ -549,7 +549,7 @@ async function handleMinimaxChat(
                   const json = JSON.parse(data);
                   // MiniMax 流式返回格式：choices[0].message.content（非 delta）
                   // 标准 OpenAI 格式：choices[0].delta.content
-                  const content = json.choices?.[0]?.delta?.content ?? json.choices?.[0]?.message?.content ?? json.choices?.[0]?.delta?.reasoning_content;
+                  const content = json.choices?.[0]?.delta?.content ?? json.choices?.[0]?.message?.content;
                   if (content) {
                     hasContent = true;
                     const responseData = JSON.stringify({ content, done: false });
