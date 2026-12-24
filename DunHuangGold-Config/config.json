@@ -1,0 +1,5 @@
+{
+  "comfyui": { "host": "host.docker.internal", "port": 8188 },
+  "executorOrder": ["comfyui", "third-party"],
+  "features": {}
+}

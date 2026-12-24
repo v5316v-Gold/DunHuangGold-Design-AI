@@ -1,0 +1,8 @@
+{
+  "backend": "ollama",
+  "fallbackOrder": ["ollama", "minimax"],
+  "ollama": { "baseUrl": "http://host.docker.internal:11434", "model": "qwen4-35b-a3b" },
+  "hermes": { "command": "hermes" },
+  "openclaw": { "baseUrl": "http://host.docker.internal:18789" },
+  "minimax": { "model": "MiniMax-M2.5" }
+}

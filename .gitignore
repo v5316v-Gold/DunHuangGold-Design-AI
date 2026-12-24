@@ -109,3 +109,9 @@ backups/
 test-results/
 playwright-report/
 e2e/.auth/
+
+# 本地配置：API Key 与模型文件不进 Git
+DunHuangGold-Config/keys/*
+!DunHuangGold-Config/keys/README.md
+DunHuangGold-Config/models/*
+!DunHuangGold-Config/models/README.md
