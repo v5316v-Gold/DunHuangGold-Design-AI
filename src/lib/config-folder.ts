@@ -97,7 +97,7 @@ export function readAgentConfig(configDir: string = getConfigDir()): AgentConfig
   if (!file.present || !file.value) {
     return { ...structuredClone(DEFAULT_AGENT), configured: false, error: file.error || 'agent/agent.json 未找到，使用内置默认（ollama → minimax）' };
   }
-  const v = file.value as Record<string, any>;
+  const v = file.value as Record<string, unknown> & { backend?: unknown; fallbackOrder?: unknown; ollama?: Record<string, unknown>; hermes?: Record<string, unknown>; openclaw?: Record<string, unknown>; minimax?: Record<string, unknown> };
   const backend = asBackend(v.backend) || DEFAULT_AGENT.backend;
   const fallbackOrder = Array.isArray(v.fallbackOrder)
     ? [...new Set(v.fallbackOrder.map(asBackend).filter(Boolean) as ChatBackend[])]
@@ -173,7 +173,7 @@ export function readWorkflowOverride(featureId: string, configDir: string = getC
     const wf = readJsonFile(join(configDir, category, 'workflows', `${safe}.json`));
     const mapping = readJsonFile(join(configDir, category, 'workflows', `${safe}.mapping.json`));
     if (!wf.present || !wf.value || !mapping.present || !mapping.value) continue;
-    const m = mapping.value as Record<string, any>;
+    const m = mapping.value as Record<string, unknown>;
     return {
       featureId: safe,
       category,

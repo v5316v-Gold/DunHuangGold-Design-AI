@@ -51,6 +51,8 @@
     "test-login.json",
     "test-api.ps1",
     "reset-admin.ts",
-    "spike/**/*"
+    "spike/**/*",
+    "scripts/archive",
+    "docs/archive"
   ]
 }
