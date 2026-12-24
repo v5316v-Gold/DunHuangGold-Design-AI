@@ -194,6 +194,7 @@ class GenerationService {
       'jcad-convert': 'JCAD格式转换尚未接通：缺 .jcd→STL/OBJ/GLB 工程转换程序（非生图，ComfyUI/MiniMax 无法完成），需接入本地转换工具后启用。',
       'vector-line': '图转矢量线尚未接通：缺 DXF/AI 矢量输出实现，需接入矢量化工作流/程序后启用。',
       'img2video-v2': '图转视频V2尚未接通：缺首尾帧视频 provider 接入。当前可用「图转视频V1」。',
+      'removebg': '移除背景尚未接通：本地 ComfyUI 缺 RMBG 去背景模型。请下载 RMBG-2.0 模型文件放入 E:\\ComfyUI\\ComfyUI\\models\\RMBG\\ 并安装 ComfyUI-RMBG 节点后启用；当前可用「产品精修」描述纯白背景替代。',
       'video-sd25': 'SD 2.5视频尚未接通：缺 SD2.5 provider（配音/音效/链式超分）接入。当前可用「SD 2.0视频」。',
     };
     if (UNIMPLEMENTED[featureId]) {

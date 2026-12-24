@@ -173,3 +173,48 @@ describe('配置文件夹扫描（2026-12-24 第一阶段）', () => {
     expect(readAgentConfig('/nonexistent-dhg-config-dir').backend).toBe('ollama');
   });
 });
+
+describe('第二阶段出图工作流绑定（2026-12-24）', () => {
+  const fs = require('fs') as typeof import('fs');
+  const path = require('path') as typeof import('path');
+  const load = (f: string) => JSON.parse(fs.readFileSync(path.join(process.cwd(), 'assets/comfyui-workflows', f), 'utf-8'));
+
+  it('多图注入 image1/2/3 + 模板兜底 + 条件模板', () => {
+    const wf = load('qwen-edit-multi.json');
+    const mapping = { prompt: ['6', 0], width: ['5', 0], height: ['5', 1], seed: ['11', 0], inputImage: ['4', 0], image2: ['14', 0], image3: ['15', 0] } as never;
+    const out = injectParamsToWorkflow(wf, mapping,
+      { featureId: 'blend', prompt: '', inputImage: 'a.png', image2: 'b.png', image3: 'c.png', resolution: '2K', ratio: '3:4' },
+      {}, { promptPrefix: '多图融合模板' });
+    expect(out['4'].inputs.image).toBe('a.png');
+    expect(out['14'].inputs.image).toBe('b.png');
+    expect(out['15'].inputs.image).toBe('c.png');
+    expect(out['6'].inputs.prompt).toBe('多图融合模板');
+    expect(out['5'].inputs.width).toBe(1536);
+    expect(out['5'].inputs.height).toBe(2048);
+    expect(out['11'].inputs.seed).toBeGreaterThan(0);
+
+    const cond = injectParamsToWorkflow(load('qwen-edit.json'), mapping,
+      { featureId: 'sketch', prompt: '保留纹样', inputImage: 'a.png', mode: 'real2sketch' },
+      {}, { conditionalTemplates: { param: 'mode', map: { real2sketch: '黑白线稿模板', sketch2real: '写实模板' } } });
+    expect(cond['6'].inputs.prompt).toBe('黑白线稿模板。补充要求：保留纹样');
+  });
+
+  it('映射完整性：迁移020 每功能映射节点在工作流中存在', () => {
+    const sql = fs.readFileSync(path.join(process.cwd(), 'src/db/migrations/020_image_features_qwen_edit.sql'), 'utf-8');
+    const blocks = sql.split('UPDATE comfyui_configs').slice(1);
+    expect(blocks.length).toBe(12);
+    for (const b of blocks) {
+      const wf = JSON.parse(b.match(/workflow_json = '(.+)'::jsonb/)[1].replace(/''/g, "'"));
+      const mapping = JSON.parse(b.match(/node_mapping = '(.+)'::jsonb/)[1].replace(/''/g, "'"));
+      for (const nodeId of Object.values(mapping) as [string, number][]) {
+        expect(wf[nodeId[0]], `node ${nodeId[0]} missing`).toBeTruthy();
+      }
+      expect(JSON.stringify(wf)).not.toContain('juggernautXL');
+    }
+    // SeedVR2 分辨率档位换算
+    const up = injectParamsToWorkflow(load('seedvr2-upscale.json'),
+      { inputImage: ['1', 0], resolution: ['4', 0], seed: ['4', 0] } as never,
+      { featureId: 'upscale', inputImage: 'a.png', resolution: '4K' }, {}, {});
+    expect(up['4'].inputs.resolution).toBe(4096);
+  });
+});

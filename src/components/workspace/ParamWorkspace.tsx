@@ -176,6 +176,7 @@ export function ParamWorkspace({
     'jcad-convert': '尚未接通：缺 .jcd→STL/OBJ/GLB 工程转换程序，接入本地转换工具后启用。',
     'vector-line': '尚未接通：缺 DXF/AI 矢量输出实现，接入矢量化工作流后启用。',
     'img2video-v2': '尚未接通：缺首尾帧视频 provider 接入。当前可用「图转视频V1」。',
+    removebg: '尚未接通：本地缺 RMBG 去背景模型，下载 RMBG-2.0 放入 ComfyUI models/RMBG 并装 ComfyUI-RMBG 节点后启用。当前可用「产品精修」纯白背景替代。',
     'video-sd25': '尚未接通：缺 SD2.5 provider 接入。当前可用「SD 2.0视频」。',
   };
   const unimplemented = UNIMPLEMENTED_GUIDANCE[config.featureId];

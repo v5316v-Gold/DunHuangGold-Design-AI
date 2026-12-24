@@ -85,6 +85,8 @@ export interface WorkflowConfig {
     promptPrefix?: string;
     promptSuffix?: string;
     negativePrompt?: string;
+    /** 按面板参数值切换的提示词模板，如 sketch 的 mode、relief 的 reliefType */
+    conditionalTemplates?: { param: string; map: Record<string, string> };
     [key: string]: any;
   };
   connectionId: string;
@@ -219,9 +221,17 @@ async function waitForCompletion(
  */
 export function sizeFromResRatio(options: Record<string, any>): { width?: number; height?: number } {
   const res = String(options.resolution || options.res || '').toUpperCase();
-  const longEdge = res === '4K' ? 4096 : res === '2K' ? 2048 : res === '1K' ? 1024 : 0;
+  const longEdge = res === '8K' ? 8192 : res === '4K' ? 4096 : res === '2K' ? 2048 : res === '1K' ? 1024 : 0;
   if (!longEdge) return {};
   const ratio = String(options.ratio || 'Auto');
+  // watermark 面板比例是像素值（1024×1536），直接按长边档位等比缩放
+  const px = ratio.match(/^(\d+)\s*[×x]\s*(\d+)$/);
+  if (px) {
+    const pw = Number(px[1]); const ph = Number(px[2]);
+    const scale = longEdge / Math.max(pw, ph);
+    const r16 = (v: number) => Math.max(256, Math.round(v / 16) * 16);
+    return { width: r16(pw * scale), height: r16(ph * scale) };
+  }
   const m = ratio.match(/^(\d+)\s*:\s*(\d+)$/);
   const rw = m ? Number(m[1]) : 1;
   const rh = m ? Number(m[2]) : 1;
@@ -239,10 +249,14 @@ export function injectParamsToWorkflow(
 ): Record<string, any> {
   const modified = JSON.parse(JSON.stringify(workflow));
 
-  // 构建完整的提示词
+  // 构建完整的提示词：条件模板（按面板参数值）优先于固定前缀；
+  // 用户提示词为空时模板本身即完整指令（兜底，不提交空提示词）
   let finalPrompt = options.prompt || '';
-  if (fixedParams.promptPrefix) {
-    finalPrompt = fixedParams.promptPrefix + finalPrompt;
+  const cond = fixedParams.conditionalTemplates;
+  const condTemplate = cond ? cond.map[String(options[cond.param] ?? '')] : undefined;
+  const template = condTemplate || fixedParams.promptPrefix;
+  if (template) {
+    finalPrompt = finalPrompt ? template + '。补充要求：' + finalPrompt : template;
   }
   if (fixedParams.promptSuffix) {
     finalPrompt = finalPrompt + fixedParams.promptSuffix;
@@ -294,6 +308,20 @@ export function injectParamsToWorkflow(
       case 'image':
         if (options.inputImage !== undefined) node.inputs.image = options.inputImage;
         break;
+      case 'image2':
+        if (options.image2 !== undefined) node.inputs.image = options.image2;
+        break;
+      case 'image3':
+        if (options.image3 !== undefined) node.inputs.image = options.image3;
+        break;
+      case 'resolution': {
+        // SeedVR2 resolution = 目标短边像素；面板 1K/2K/4K 档位换算
+        const res = String(options.resolution || options.res || '').toUpperCase();
+        const px = res === '4K' || res === '8K' ? 4096 : res === '2K' ? 2048 : res === '1K' ? 1024 : 0;
+        if (px) node.inputs.resolution = px;
+        else if (defaultParams.resolution) node.inputs.resolution = defaultParams.resolution;
+        break;
+      }
       case 'sampler':
         node.inputs.sampler_name = options.sampler || defaultParams.sampler || node.inputs.sampler_name;
         break;
@@ -571,7 +599,20 @@ export async function callComfyUI(options: ComfyUICallOptions): Promise<ComfyUIC
   const { featureId } = options;
 
   // 1. 获取工作流配置
-  const workflowConfig = await getWorkflowConfig(featureId);
+  // oneclick/free/inspiration/tryon 无参考图时切文生图 W1（有图走各自 edit 绑定）
+  const hasImage = !!(options.inputImage || options.image ||
+    (Array.isArray(options.images) && options.images.length > 0));
+  const T2I_FALLBACK = new Set(['oneclick', 'free', 'inspiration', 'tryon']);
+  let workflowConfig = await getWorkflowConfig(featureId);
+  if (!hasImage && T2I_FALLBACK.has(featureId) && options.prompt) {
+    const t2i = await getWorkflowConfig('text2img');
+    if (t2i) {
+      workflowConfig = {
+        ...t2i,
+        fixedParams: { ...t2i.fixedParams, ...(workflowConfig?.fixedParams || {}) },
+      };
+    }
+  }
   
   if (!workflowConfig) {
     return {
@@ -620,18 +661,31 @@ export async function callComfyUI(options: ComfyUICallOptions): Promise<ComfyUIC
   // 4. 注入参数到工作流
   //    若含 base64 图片，先上传到 ComfyUI 换取文件名（LoadImage 节点需要）
   let callOptions = { ...options };
-  if (options.inputImage && options.inputImage.startsWith('data:')) {
-    const upload = await uploadImageToComfyUI(host, options.inputImage, connection.authToken);
-    if (!upload.success || !upload.filename) {
-      return {
-        success: false,
-        source: 'local',
-        error: upload.error || '上传图片失败',
-        usedConnection: { id: connection.id, name: connection.name, host },
-      };
+  // 多图：images 数组逐张上传，前 3 张注入 image1(inputImage)/image2/image3
+  // （Qwen-Edit-Plus 上限 3 张参考图；面板允许更多时超出部分不参与，见配置中心说明）
+  const rawImages: string[] = [];
+  if (Array.isArray(options.images)) rawImages.push(...options.images.filter((x: any) => typeof x === 'string'));
+  if (options.inputImage && !rawImages.includes(options.inputImage)) rawImages.unshift(options.inputImage);
+  const uploaded: string[] = [];
+  for (const raw of rawImages.slice(0, 3)) {
+    if (raw.startsWith('data:')) {
+      const upload = await uploadImageToComfyUI(host, raw, connection.authToken);
+      if (!upload.success || !upload.filename) {
+        return {
+          success: false,
+          source: 'local',
+          error: upload.error || '上传图片失败',
+          usedConnection: { id: connection.id, name: connection.name, host },
+        };
+      }
+      uploaded.push(upload.filename);
+    } else {
+      uploaded.push(raw);
     }
-    callOptions = { ...callOptions, inputImage: upload.filename };
   }
+  if (uploaded[0]) callOptions.inputImage = uploaded[0];
+  if (uploaded[1]) callOptions.image2 = uploaded[1];
+  if (uploaded[2]) callOptions.image3 = uploaded[2];
 
   const workflow = injectParamsToWorkflow(
     workflowConfig.workflowJson,
