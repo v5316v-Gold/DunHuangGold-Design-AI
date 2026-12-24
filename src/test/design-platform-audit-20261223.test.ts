@@ -95,3 +95,31 @@ describe('2026-12-24 真机 401 回归', () => {
     expect(text2imgConfig.valid(filled)).toBe(true);
   });
 });
+
+describe('文案生图 Qwen-Image 2.1 对齐（2026-12-24）', () => {
+  it('提示词注入 Qwen prompt 字段，分辨率/比例换算宽高，种子随机', async () => {
+    const { sizeFromResRatio } = await import('@/lib/comfyui-call-service');
+    expect(sizeFromResRatio({ resolution: '1K', ratio: 'Auto' })).toEqual({ width: 1024, height: 1024 });
+    expect(sizeFromResRatio({ resolution: '2K', ratio: '3:4' })).toEqual({ width: 1536, height: 2048 });
+    expect(sizeFromResRatio({ res: '1K', ratio: '16:9' })).toEqual({ width: 1024, height: 576 });
+    expect(sizeFromResRatio({})).toEqual({});
+
+    const wf = {
+      '4': { class_type: 'TextEncodeQwenImage21', inputs: { clip: ['2', 0], prompt: '{{prompt}}', negative_prompt: '', resolution: 1024 } },
+      '5': { class_type: 'EmptyLatentImage', inputs: { width: 1024, height: 1024, batch_size: 1 } },
+      '6': { class_type: 'KSampler', inputs: { seed: 0, positive: ['4', 0], negative: ['4', 1] } },
+    };
+    const out = injectParamsToWorkflow(
+      wf,
+      { prompt: ['4', 0], negativePrompt: ['4', 1], width: ['5', 0], height: ['5', 1], seed: ['6', 0] } as never,
+      { featureId: 'text2img', prompt: '敦煌藻井黄金吊坠', resolution: '2K', ratio: '3:4' },
+      {},
+      {}
+    );
+    expect(out['4'].inputs.prompt).toBe('敦煌藻井黄金吊坠');
+    expect(out['5'].inputs.width).toBe(1536);
+    expect(out['5'].inputs.height).toBe(2048);
+    expect(out['6'].inputs.seed).toBeGreaterThan(0);
+    expect(out['6'].inputs.positive).toEqual(['4', 0]);
+  });
+});

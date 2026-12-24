@@ -212,6 +212,24 @@ async function waitForCompletion(
 /**
  * 注入参数到工作流节点
  */
+/**
+ * 前端参数对齐：分辨率档位(1K/2K/4K) + 图片比例 -> 像素宽高。
+ * 长边按档位，短边按比例，取整到 16 的倍数（Qwen-Image latent 要求）。
+ * Auto 比例按 1:1。无 res/ratio 时返回空，调用方回落 defaultParams。
+ */
+export function sizeFromResRatio(options: Record<string, any>): { width?: number; height?: number } {
+  const res = String(options.resolution || options.res || '').toUpperCase();
+  const longEdge = res === '4K' ? 4096 : res === '2K' ? 2048 : res === '1K' ? 1024 : 0;
+  if (!longEdge) return {};
+  const ratio = String(options.ratio || 'Auto');
+  const m = ratio.match(/^(\d+)\s*:\s*(\d+)$/);
+  const rw = m ? Number(m[1]) : 1;
+  const rh = m ? Number(m[2]) : 1;
+  const round16 = (v: number) => Math.max(256, Math.round(v / 16) * 16);
+  if (rw >= rh) return { width: longEdge, height: round16((longEdge * rh) / rw) };
+  return { width: round16((longEdge * rw) / rh), height: longEdge };
+}
+
 export function injectParamsToWorkflow(
   workflow: Record<string, any>,
   nodeMapping: WorkflowConfig['nodeMapping'],
@@ -250,9 +268,13 @@ export function injectParamsToWorkflow(
 
     switch (paramName) {
       case 'prompt':
-        // CLIPTextEncode 的真字段是 text；KSampler.positive 是连线，绝不能覆盖
+        // CLIPTextEncode 的真字段是 text；TextEncodeQwenImage21 是 prompt；
+        // KSampler.positive 是连线，绝不能覆盖
         if ('text' in node.inputs || node.class_type === 'CLIPTextEncode') {
           node.inputs.text = finalPrompt;
+          promptInjected = true;
+        } else if (typeof node.inputs.prompt === 'string') {
+          node.inputs.prompt = finalPrompt;
           promptInjected = true;
         } else if (typeof node.inputs.positive === 'string') {
           node.inputs.positive = finalPrompt;
@@ -262,6 +284,8 @@ export function injectParamsToWorkflow(
       case 'negativePrompt':
         if ('text' in node.inputs || node.class_type === 'CLIPTextEncode') {
           node.inputs.text = finalNegativePrompt;
+        } else if (typeof node.inputs.negative_prompt === 'string') {
+          node.inputs.negative_prompt = finalNegativePrompt;
         } else if (typeof node.inputs.negative === 'string') {
           node.inputs.negative = finalNegativePrompt;
         }
@@ -274,10 +298,10 @@ export function injectParamsToWorkflow(
         node.inputs.sampler_name = options.sampler || defaultParams.sampler || node.inputs.sampler_name;
         break;
       case 'width':
-        node.inputs.width = options.width || defaultParams.width || 512;
+        node.inputs.width = options.width || sizeFromResRatio(options).width || defaultParams.width || 512;
         break;
       case 'height':
-        node.inputs.height = options.height || defaultParams.height || 512;
+        node.inputs.height = options.height || sizeFromResRatio(options).height || defaultParams.height || 512;
         break;
       case 'steps':
         node.inputs.steps = options.steps || defaultParams.steps || 20;
@@ -313,6 +337,9 @@ export function injectParamsToWorkflow(
     for (const node of Object.values(modified) as any[]) {
       if (node?.inputs && typeof node.inputs.text === 'string' && node.inputs.text.includes('{{prompt}}')) {
         node.inputs.text = node.inputs.text.replaceAll('{{prompt}}', finalPrompt);
+      }
+      if (node?.inputs && typeof node.inputs.prompt === 'string' && node.inputs.prompt.includes('{{prompt}}')) {
+        node.inputs.prompt = node.inputs.prompt.replaceAll('{{prompt}}', finalPrompt);
       }
     }
   }
@@ -632,7 +659,7 @@ export async function callComfyUI(options: ComfyUICallOptions): Promise<ComfyUIC
   // 6. 等待执行完成 —— 严格限制 timeout,避免 ComfyUI 异常时 fallback 链被
   //    5 分钟 polling 拖死 worker。默认 connection.timeout(已 120s),
   //    这里再额外夹一道 30s 上限,逼迫走 fallback / dead_letter。
-  const waitBudgetMs = Math.min(connection.timeout || 120000, 30_000);
+  const waitBudgetMs = Math.min(connection.timeout || 180000, 300_000);
   const completion = await waitForCompletion(
     host,
     submitResult.promptId,

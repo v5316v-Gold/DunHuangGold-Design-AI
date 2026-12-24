@@ -57,7 +57,7 @@ const SPECS: Spec[] = [
   { featureId: 'upscale', workflowFile: 'text2img.json', description: '模糊变高清(共用)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
   { featureId: 'watermark', workflowFile: 'text2img.json', description: '一键去水印(共用 upscale workflow)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
   // 缺 4 行: 由 bundle-workflows 补上
-  { featureId: 'text2img', workflowFile: 'text2img.json', description: '文案生图', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
+  { featureId: 'text2img', workflowFile: 'text2img-qwen21.json', description: '文案生图（Qwen-Image 2.1 本地，中文提示词）', outputMapping: { image: ['8', 0] }, inputMapping: { prompt: ['4', 0], negativePrompt: ['4', 1], width: ['5', 0], height: ['5', 1], seed: ['6', 0] }, defaultParams: { width: 1024, height: 1024, steps: 25, cfg: 1 } },
   { featureId: 'tryon', workflowFile: 'text2img.json', description: '详情页/佩戴(共用)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
   { featureId: 'text2video', workflowFile: 'text2img.json', description: 'SD 2.0视频(共用,演示阶段)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
   { featureId: 'img2video', workflowFile: 'text2img.json', description: '图转视频V1(共用,演示阶段)', outputMapping: { image: ['9', 0] }, inputMapping: { prompt: ['6', 0] }, defaultParams: { width: 1024, height: 1024 } },
