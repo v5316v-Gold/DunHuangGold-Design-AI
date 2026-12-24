@@ -79,7 +79,9 @@ export async function POST(request: NextRequest) {
 
     // 系统提示词：用户自定义 > 默认
     const userSystemContent = system_prompt?.trim();
-    const defaultSystemContent = `你是一个专业的 AI 设计助手，专注于帮助用户进行创意设计、文案撰写和艺术创作。
+    const nowCn = new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', dateStyle: 'full', timeStyle: 'medium' });
+    const defaultSystemContent = `当前日期时间（北京时间）：${nowCn}。回答涉及日期时以此为准。
+你是一个专业的 AI 设计助手，专注于帮助用户进行创意设计、文案撰写和艺术创作。
 
 你的能力包括：
 1. 提供设计建议和创意灵感

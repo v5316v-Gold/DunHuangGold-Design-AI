@@ -131,9 +131,9 @@ export default function AIDialog({ power, onDeductPower }: AIDialogProps) {
 
     // 启动时从 /api/models 加载默认模型（管理员在后台改默认后立即生效）
     useEffect(() => {
-      apiClient.get<{ default?: string }>(API_ROUTES.models)
+      apiClient.get<{ default?: string; data?: { default?: string } }>(API_ROUTES.models)
         .then((data) => {
-          const model = data.data?.default;
+          const model = (data as { default?: string }).default || data.data?.default;
           if (model) {
             setParams((prev) => ({ ...prev, model }));
           }
