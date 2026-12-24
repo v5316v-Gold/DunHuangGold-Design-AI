@@ -48,7 +48,7 @@ const DEFAULT_PARAMS: ModelParams = {
   temperature: 0.7,
   max_tokens: 4096,
   top_p: 0.9,
-  thinkingDepth: 'high',
+  thinkingDepth: 'medium',
   systemPrompt: '',
 };
 
@@ -489,7 +489,49 @@ export default function AIDialog({ power, onDeductPower }: AIDialogProps) {
         // response.text() 整体读取 + 鲁棒 SSE 解析（content 累加）。
         // 解析失败时直接显示原始 body（让用户看到后端实际返回）。
         try {
-          const text = await response.text();
+          // 真流式：逐块读取 SSE，边到边显示，不等全部回复完
+          let text = '';
+          const reader = response.body?.getReader();
+          if (reader) {
+            const decoder = new TextDecoder();
+            let buf = '';
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              const chunk = decoder.decode(value, { stream: true });
+              text += chunk;
+              buf += chunk;
+              const lines = buf.split('\n');
+              buf = lines.pop() || '';
+              let updated = false;
+              for (const line of lines) {
+                if (!line.startsWith('data: ')) continue;
+                const dataStr = line.slice(6).trim();
+                if (!dataStr || dataStr === '[DONE]') continue;
+                try {
+                  const data = JSON.parse(dataStr) as Record<string, unknown>;
+                  if (data.type === 'conversation_id' && data.conversationId) {
+                    serverConversationId = data.conversationId as string;
+                    continue;
+                  }
+                  const content = data.content as string | undefined;
+                  if (content) { hasContent = true; accumulatedContent += content; updated = true; }
+                } catch { /* 忽略单行解析错误 */ }
+              }
+              if (updated) {
+                const snapshot = accumulatedContent;
+                setConversations((prev) => prev.map((c) => c.id === conversationId
+                  ? { ...c, messages: c.messages.map((m) => m.id === assistantMessageId ? { ...m, content: snapshot } : m) }
+                  : c));
+              }
+            }
+          } else {
+            text = await response.text();
+          }
+          if (hasContent) {
+            // 流式已显示完毕，跳过下方整体解析
+            setLastChatProbe({ status: response.status, bodyLen: text.length, ms: Date.now() - fetchStart, body: text.slice(0, 300) });
+          } else {
           // 更新徽章（让用户看到完整 body 长度）
           setLastChatProbe({
             status: response.status,
@@ -562,6 +604,7 @@ export default function AIDialog({ power, onDeductPower }: AIDialogProps) {
                 return c;
               })
             );
+          }
           }
         } catch (streamError) {
           if ((streamError as Error).name !== 'AbortError') {
