@@ -48,7 +48,7 @@ const DEFAULT_PARAMS: ModelParams = {
   temperature: 0.7,
   max_tokens: 4096,
   top_p: 0.9,
-  thinkingDepth: 'medium',
+  thinkingDepth: 'low',
   systemPrompt: '',
 };
 

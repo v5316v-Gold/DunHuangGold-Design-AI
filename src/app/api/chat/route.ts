@@ -128,7 +128,7 @@ export async function POST(request: NextRequest) {
           requestedModel || agentConfig.minimax.model,
           readProviderKey('minimax'),
           conversationId,
-          { temperature, max_tokens, top_p },
+          { temperature, max_tokens, top_p, thinking_depth },
         );
       } catch (err) {
         const reason = (err as Error).message || String(err);
@@ -391,7 +391,8 @@ async function handleOpenClawChat(messages: any[], conversationId: string): Prom
     return new Response(stream, {
       headers: {
         'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache',
+        'Cache-Control': 'no-cache, no-transform',
+        'X-Accel-Buffering': 'no',
         'Connection': 'keep-alive',
       },
     });
@@ -468,7 +469,7 @@ async function handleMinimaxChat(
   model: string,
   apiKey: string,
   conversationId: string,
-  options?: { temperature?: number; max_tokens?: number; top_p?: number }
+  options?: { temperature?: number; max_tokens?: number; top_p?: number; thinking_depth?: string }
 ) {
   try {
     const minimaxBaseUrl = process.env.MINIMAX_API_BASE || 'https://api.minimaxi.com/v1';
@@ -503,6 +504,8 @@ async function handleMinimaxChat(
         messages: messages,
         stream: true,
         use_standard_stream: true,
+        reasoning_split: true,
+        ...(options?.thinking_depth === 'low' ? { extra_body: { thinking: { type: 'disabled' } } } : {}),
         // LLM 调优参数（来自用户设置面板）
         ...(options?.temperature !== undefined && { temperature: options.temperature }),
         max_tokens: Math.max(options?.max_tokens || 0, 4096), // 思考模型下限，防旧前端存的50截断正文
@@ -590,7 +593,8 @@ async function handleMinimaxChat(
     return new Response(stream, {
       headers: {
         'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache',
+        'Cache-Control': 'no-cache, no-transform',
+        'X-Accel-Buffering': 'no',
         'Connection': 'keep-alive',
       },
     });
@@ -709,7 +713,8 @@ async function handleMinimaxVLM(
   return new Response(stream, {
     headers: {
       'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
+      'Cache-Control': 'no-cache, no-transform',
+        'X-Accel-Buffering': 'no',
       'Connection': 'keep-alive',
     },
   });
