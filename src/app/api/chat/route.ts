@@ -530,13 +530,15 @@ async function handleMinimaxChat(
         // 先发送 conversationId
         controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'conversation_id', conversationId })}\n\n`));
 
+        let buf = '';
         try {
           while (true) {
             const { done, value } = await reader.read();
             if (done) break;
 
-            const chunk = decoder.decode(value, { stream: true });
-            const lines = chunk.split('\n');
+            buf += decoder.decode(value, { stream: true });
+            const lines = buf.split('\n');
+            buf = lines.pop() || '';
 
             for (const line of lines) {
               if (line.startsWith('data: ')) {
@@ -547,7 +549,7 @@ async function handleMinimaxChat(
                   const json = JSON.parse(data);
                   // MiniMax 流式返回格式：choices[0].message.content（非 delta）
                   // 标准 OpenAI 格式：choices[0].delta.content
-                  const content = json.choices?.[0]?.delta?.content ?? json.choices?.[0]?.message?.content;
+                  const content = json.choices?.[0]?.delta?.content ?? json.choices?.[0]?.message?.content ?? json.choices?.[0]?.delta?.reasoning_content;
                   if (content) {
                     hasContent = true;
                     const responseData = JSON.stringify({ content, done: false });
@@ -560,6 +562,10 @@ async function handleMinimaxChat(
             }
           }
 
+          if (!hasContent) {
+            const errData = JSON.stringify({ content: '模型未返回内容（可能 max_tokens 太小或模型名不对，请检查 agent.json 的 minimax.model）', done: true });
+            controller.enqueue(encoder.encode(`data: ${errData}\n\n`));
+          }
           const doneData = JSON.stringify({ content: '', done: true });
           controller.enqueue(encoder.encode(`data: ${doneData}\n\n`));
         } catch (error) {

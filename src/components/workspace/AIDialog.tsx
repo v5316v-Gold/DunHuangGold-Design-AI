@@ -46,7 +46,7 @@ interface ModelParams {
 const DEFAULT_PARAMS: ModelParams = {
   model: '', // 启动时从 /api/models 加载默认模型
   temperature: 0.7,
-  max_tokens: 50,
+  max_tokens: 4096,
   top_p: 0.9,
   thinkingDepth: 'high',
   systemPrompt: '',
@@ -776,7 +776,7 @@ export default function AIDialog({ power, onDeductPower }: AIDialogProps) {
         <div className="h-12 px-4 flex items-center justify-between border-b border-[var(--border-color)] bg-[var(--bg-secondary)] gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse flex-shrink-0" />
-            <span className="text-sm font-medium text-[var(--text-primary)] truncate">基于 MiniMax-M2.5</span>
+            <span className="text-sm font-medium text-[var(--text-primary)] truncate">基于配置模型</span>
             <span className="text-[10px] text-[var(--text-muted)] tracking-wider uppercase">SYSTEM READY</span>
             {/* 最后一次 /api/chat 响应状态（自检徽章，让用户直接看到后端是否工作） */}
             {lastChatProbe && (
@@ -1112,7 +1112,7 @@ export default function AIDialog({ power, onDeductPower }: AIDialogProps) {
                             step="256"
                             value={params.max_tokens}
                             onChange={(e) =>
-                              setParams({ ...params, max_tokens: parseInt(e.target.value) || 50 })
+                              setParams({ ...params, max_tokens: parseInt(e.target.value) || 4096 })
                             }
                             className="w-full px-2 py-1 bg-[var(--bg-card)] border border-[var(--border-color)] rounded text-sm text-[var(--text-primary)]"
                           />
