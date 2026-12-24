@@ -526,6 +526,7 @@ async function handleMinimaxChat(
 
         const decoder = new TextDecoder();
         let hasContent = false;
+        let sentContent = '';
 
         // 先发送 conversationId
         controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: 'conversation_id', conversationId })}\n\n`));
@@ -549,7 +550,15 @@ async function handleMinimaxChat(
                   const json = JSON.parse(data);
                   // MiniMax 流式返回格式：choices[0].message.content（非 delta）
                   // 标准 OpenAI 格式：choices[0].delta.content
-                  const content = json.choices?.[0]?.delta?.content ?? json.choices?.[0]?.message?.content;
+                  const rawContent = json.choices?.[0]?.delta?.content ?? json.choices?.[0]?.message?.content;
+                  // MiniMax 流式 content 为累积全文，只转发新增后缀防重复
+                  let content = rawContent;
+                  if (rawContent && rawContent.startsWith(sentContent)) {
+                    content = rawContent.slice(sentContent.length);
+                    sentContent = rawContent;
+                  } else if (rawContent) {
+                    sentContent += rawContent;
+                  }
                   if (content) {
                     hasContent = true;
                     const responseData = JSON.stringify({ content, done: false });
