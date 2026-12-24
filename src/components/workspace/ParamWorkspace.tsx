@@ -170,7 +170,16 @@ export function ParamWorkspace({
   });
 
   const valid = useMemo(() => config.valid(ps), [config, ps]);
-  const canGenerate = valid && !isGenerating;
+  // 未实现功能禁用+真实引导（2026-12-23 审计；与后端 generation-service 同表）
+  const UNIMPLEMENTED_GUIDANCE: Record<string, string> = {
+    'relief-lines': '尚未接通：缺高度图+矢量线（VS3D/JDP/DXF）真工作流，配置并激活 ComfyUI 工作流后启用。当前可用「图片转浮雕」。',
+    'jcad-convert': '尚未接通：缺 .jcd→STL/OBJ/GLB 工程转换程序，接入本地转换工具后启用。',
+    'vector-line': '尚未接通：缺 DXF/AI 矢量输出实现，接入矢量化工作流后启用。',
+    'img2video-v2': '尚未接通：缺首尾帧视频 provider 接入。当前可用「图转视频V1」。',
+    'video-sd25': '尚未接通：缺 SD2.5 provider 接入。当前可用「SD 2.0视频」。',
+  };
+  const unimplemented = UNIMPLEMENTED_GUIDANCE[config.featureId];
+  const canGenerate = valid && !isGenerating && !unimplemented;
 
   const handleGenerate = async () => {
     if (!valid) return;
@@ -440,6 +449,11 @@ export function ParamWorkspace({
 
           {/* 吸底生成栏 */}
           <div className="flex-none px-[18px] pt-3.5 pb-3 border-t border-[var(--border-color)] bg-[#0F0F0F]">
+            {unimplemented && (
+              <p className="mb-2.5 p-2.5 rounded-lg border border-[var(--gold)]/40 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                {unimplemented}
+              </p>
+            )}
             <button
               onClick={handleGenerate}
               disabled={!canGenerate}

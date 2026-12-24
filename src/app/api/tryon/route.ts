@@ -64,26 +64,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({requestId: reqId(),  success: false, error: '参考图片最多 16 张' }, { status: 400 });
     }
 
-    const cost = getFeatureCost('tryon');
-
-    // 3. 占位返回:真实 AI 网关调用待接入 (TODO: forward to ai-gateway)
-    //    这里返回 taskId + pending,前端轮询 /api/tasks/[id] 拿结果。
-    const taskId = crypto.randomUUID();
-
-    return NextResponse.json({requestId: reqId(), 
-      success: true,
-      data: {
-        taskId,
-        status: 'pending',
-        cost,
-        mode: body.mode || 'model',
-        aspectRatio: body.aspectRatio || 'auto',
-        userId: payload.userId,
-        // 真实接入后,这里会返回 { images: [...url] }
-        // 目前先返回占位数据,前端可借此判断路由是否通畅
-        message: '佩戴效果任务已创建,AI 网关接入待补 (TODO)',
+    void getFeatureCost;
+    void payload;
+    // 3. 本路由未接通（2026-12-23 审计）：不再返回假 taskId+pending 冒充已创建任务。
+    //    佩戴效果前端走 /api/ai/generate-async（featureId=tryon，ComfyUI 工作流），请用该入口。
+    return NextResponse.json(
+      {
+        requestId: reqId(),
+        success: false,
+        error: '佩戴效果独立路由尚未接通，请通过设计工坊「详情页/佩戴」提交（走 ComfyUI 工作流，需先在管理后台配置并激活 tryon 工作流）',
       },
-    });
+      { status: 501 }
+    );
   } catch (error) {
     console.error('[tryon] 处理失败:', error);
     return NextResponse.json(

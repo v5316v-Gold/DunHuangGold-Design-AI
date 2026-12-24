@@ -19,6 +19,7 @@ import {
   minimaxChat,
   minimaxImageGen,
   minimaxVideoGen,
+  minimaxVideoWait,
 } from './minimax-call-service';
 import type {
   ExecutorRequest,
@@ -128,6 +129,48 @@ function toExecutorResult(
   };
 }
 
+
+/** 视频提交后轮询到可播放地址才报成功；失败/超时明确报错（不返回 pending 假 URL） */
+async function minimaxVideoHandler(
+  req: ExecutorRequest,
+  prompt: string,
+  imageUrl?: string
+): Promise<ExecutorResult> {
+  const r = await minimaxVideoGen({
+    prompt,
+    imageUrl,
+    userId: req.userId,
+    featureId: req.featureId,
+  });
+  if (!r.success || !r.data) {
+    return {
+      success: false,
+      executorUsed: 'third-party',
+      error: { code: 'MINIMAX_FAILED', message: r.error || 'unknown', retryable: true },
+      cost: 0, latencyMs: 0, traceId: req.traceId,
+    };
+  }
+  try {
+    const videoUrl = await minimaxVideoWait(r.data.taskId);
+    return {
+      success: true,
+      artifacts: [{ url: videoUrl, mime: 'video/mp4' }],
+      executorUsed: 'third-party',
+      provider: 'minimax',
+      cost: 0, latencyMs: 0, traceId: req.traceId,
+      raw: { taskId: r.data.taskId, status: 'Success' },
+    };
+  } catch (e) {
+    return {
+      success: false,
+      executorUsed: 'third-party',
+      provider: 'minimax',
+      error: { code: 'MINIMAX_VIDEO_INCOMPLETE', message: (e as Error).message, retryable: true },
+      cost: 0, latencyMs: 0, traceId: req.traceId,
+    };
+  }
+}
+
 const HANDLERS: Record<string, MinimaxHandler> = {
   // ====== 真实可用 5 个 ======
   text2img: async (req) => {
@@ -144,34 +187,7 @@ const HANDLERS: Record<string, MinimaxHandler> = {
   text2video: async (req) => {
     const prompt = String(req.inputs.prompt || '');
     if (!prompt) return NOT_SUPPORTED(req, 'text2video (无 prompt)');
-    const r = await minimaxVideoGen({
-      prompt,
-      userId: req.userId,
-      featureId: req.featureId,
-    });
-    if (!r.success || !r.data) {
-      return {
-        success: false,
-        executorUsed: 'third-party',
-        error: { code: 'MINIMAX_FAILED', message: r.error || 'unknown', retryable: true },
-        cost: 0,
-        latencyMs: 0,
-        traceId: req.traceId,
-      };
-    }
-    // 视频是异步：返回 taskId（前端/worker 轮询用）
-    return {
-      success: true,
-      artifacts: [
-        { url: `minimax://task/${r.data.taskId}`, mime: 'video/pending' },
-      ],
-      executorUsed: 'third-party',
-      provider: 'minimax',
-      cost: 0,
-      latencyMs: 0,
-      traceId: req.traceId,
-      raw: { taskId: r.data.taskId, status: 'pending' },
-    };
+    return minimaxVideoHandler(req, prompt);
   },
 
   img2video: async (req) => {
@@ -179,34 +195,7 @@ const HANDLERS: Record<string, MinimaxHandler> = {
     const imageUrl =
       (req.inputs.image as string) || (req.inputs.imageUrl as string) || '';
     if (!prompt || !imageUrl) return NOT_SUPPORTED(req, 'img2video (缺 prompt/image)');
-    const r = await minimaxVideoGen({
-      prompt,
-      imageUrl,
-      userId: req.userId,
-      featureId: req.featureId,
-    });
-    if (!r.success || !r.data) {
-      return {
-        success: false,
-        executorUsed: 'third-party',
-        error: { code: 'MINIMAX_FAILED', message: r.error || 'unknown', retryable: true },
-        cost: 0,
-        latencyMs: 0,
-        traceId: req.traceId,
-      };
-    }
-    return {
-      success: true,
-      artifacts: [
-        { url: `minimax://task/${r.data.taskId}`, mime: 'video/pending' },
-      ],
-      executorUsed: 'third-party',
-      provider: 'minimax',
-      cost: 0,
-      latencyMs: 0,
-      traceId: req.traceId,
-      raw: { taskId: r.data.taskId, status: 'pending' },
-    };
+    return minimaxVideoHandler(req, prompt, imageUrl);
   },
 
   dialogue: async (req) => {
@@ -300,6 +289,7 @@ const HANDLERS: Record<string, MinimaxHandler> = {
   // O10：free / oneclick 走 MiniMax image-01 文生图（通用兜底，原返回 NOT_SUPPORTED）
   oneclick: (req) => minimaxImageHandler(req, 'oneclick'),
   free: (req) => minimaxImageHandler(req, 'free'),
+  inspiration: (req) => minimaxImageHandler(req, 'inspiration'),
   // 试穿
   tryon: (req) => Promise.resolve(NOT_SUPPORTED(req, 'tryon')),
 };
@@ -338,6 +328,9 @@ export async function executeMinimax(
 /**
  * 列出 Minimax 真实支持的功能
  */
-export const MINIMAX_SUPPORTED_FEATURES = Object.keys(HANDLERS).filter(
-  (id) => !['refine', 'blend', 'removebg', 'upscale', 'watermark', 'sketch', 'stereo', 'multiview', 'oneclick', 'free', 'tryon', 'image3d', 'relief'].includes(id)
-);
+// 真支持 = 有真实 handler 且不返回 NOT_SUPPORTED。
+// oneclick/free/inspiration 走 image-01 文生图兜底（参考图不参与，见审计报告）。
+export const MINIMAX_SUPPORTED_FEATURES = [
+  'text2img', 'oneclick', 'free', 'inspiration',
+  'text2video', 'img2video', 'dialogue', 'ai_assistant',
+];

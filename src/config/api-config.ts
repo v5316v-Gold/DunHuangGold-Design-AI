@@ -204,6 +204,12 @@ export const FEATURE_COSTS: Record<string, number> = {
   text2video: 50,
   img2video: 40,
   tryon: 25, // 佩戴效果算力 (与 src/lib/feature-costs.ts 默认值保持一致)
+  'relief-lines': 20,
+  'jcad-convert': 20,
+  inspiration: 15,
+  'img2video-v2': 34,
+  'video-sd25': 50,
+  'vector-line': 10,
 };
 
 // ==================== 功能 → API 映射 ====================
@@ -227,6 +233,13 @@ export const FEATURE_API_MAP: Record<string, string> = {
   'watermark': 'image-edit',
   'oneclick': 'image-generate',
   'tryon': 'image-generate', // 佩戴效果走图片生成通道 (云端: minimax / 本地: comfyui)
+  // 创觉覆盖新增 6 功能（2026-12-23 审计补齐注册，此前 callApi 直接报功能不存在）
+  'relief-lines': '3d-modeling',
+  'jcad-convert': '3d-modeling',
+  'inspiration': 'image-generate',
+  'img2video-v2': 'video-generate',
+  'video-sd25': 'video-generate',
+  'vector-line': 'image-edit',
 };
 
 // ==================== 图片生成 API 提供商配置 ====================
@@ -506,6 +519,13 @@ export const featureConfigs: FeatureConfig[] = [
   { id: 'watermark', name: '去除水印', group: '实用工具', apiId: 'image-edit', cost: 5, description: '智能去水印' },
   // 佩戴效果 (2026-08-03 补齐闭环)
   { id: 'tryon', name: '佩戴效果', group: '实用工具', apiId: 'image-generate', cost: 25, description: 'AI 虚拟试戴效果生成', supportsAIAssistant: true },
+  // 创觉覆盖新增 6 功能（2026-12-23 审计补齐；其中 5 个后端未实现，见 generation-service 禁用引导）
+  { id: 'relief-lines', name: '带线浮雕', group: '浮雕圆雕', apiId: '3d-modeling', cost: 20, description: '带线浮雕工程文件（待真工作流）' },
+  { id: 'jcad-convert', name: 'JCAD格式转换', group: '浮雕圆雕', apiId: '3d-modeling', cost: 20, description: 'JCD 转 STL/OBJ/GLB（待工程转换实现）' },
+  { id: 'inspiration', name: '灵感创作', group: '灵感与创作', apiId: 'image-generate', cost: 15, description: '提示词自由生成灵感图', supportsAIAssistant: true },
+  { id: 'img2video-v2', name: '图转视频V2', group: '生成视频', apiId: 'video-generate', cost: 34, description: '首尾帧视频（待 provider 接入）' },
+  { id: 'video-sd25', name: 'SD 2.5视频', group: '生成视频', apiId: 'video-generate', cost: 50, description: 'SD2.5 视频（待 provider 接入）' },
+  { id: 'vector-line', name: '图转矢量线', group: '实用工具', apiId: 'image-edit', cost: 10, description: 'DXF/AI 矢量线（待矢量输出实现）' },
 ];
 
 // ==================== 全局算力来源 ====================

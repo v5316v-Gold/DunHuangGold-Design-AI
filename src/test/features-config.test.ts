@@ -28,15 +28,19 @@ describe('features.ts', () => {
 
     it('should have correct priority arrays', () => {
       Object.values(FEATURE_DEFINITIONS).forEach(feature => {
-        expect(feature.priority).toContain('cloud');
+        expect(feature.priority.length).toBeGreaterThan(0);
+        // jcad-convert/vector-line 为本地工程类，仅 local（2026-12-11 新增）
+        if (!['jcad-convert', 'vector-line'].includes(feature.id)) {
+          expect(feature.priority).toContain('cloud');
+        }
         expect(feature.priority).toContain('local');
       });
     });
   });
 
   describe('FEATURE_LIST', () => {
-    it('should have all 17 features (含 tryon 佩戴效果)', () => {
-      expect(FEATURE_LIST).toHaveLength(17);
+    it('should have all 23 features (创觉覆盖)', () => {
+      expect(FEATURE_LIST).toHaveLength(23);
     });
 
     it('should have dialogue at order 0 (灵感与创作组内置顶，DB sortOrder=0 同步生效)', () => {
@@ -49,10 +53,10 @@ describe('features.ts', () => {
       expect(dialogueEntry?.order).toBe(0);
     });
 
-    it('should have sequential order values 1-16 for non-dialogue features', () => {
+    it('should have sequential order values 1-22 for non-dialogue features', () => {
       // 排除 dialogue 后，其他 16 个 feature 应保持 1-16 连续顺序
       const nonDialogue = FEATURE_LIST.filter(f => f.id !== 'dialogue');
-      expect(nonDialogue).toHaveLength(16);
+      expect(nonDialogue).toHaveLength(22);
       nonDialogue.forEach((f, i) => {
         expect(f.order).toBe(i + 1);
       });
@@ -80,7 +84,7 @@ describe('features.ts', () => {
   describe('getAllFeatures', () => {
     it('should return all features', () => {
       const features = getAllFeatures();
-      expect(features).toHaveLength(17);
+      expect(features).toHaveLength(23);
     });
   });
 
@@ -95,13 +99,13 @@ describe('features.ts', () => {
 
     it('should return 3d features', () => {
       const features3d = getFeaturesByCategory('3d');
-      expect(features3d.length).toBe(3);
+      expect(features3d.length).toBe(5);
       features3d.forEach(f => expect(f.category).toBe('3d'));
     });
 
     it('should return video features', () => {
       const videoFeatures = getFeaturesByCategory('video');
-      expect(videoFeatures).toHaveLength(2);
+      expect(videoFeatures).toHaveLength(4);
       videoFeatures.forEach(f => expect(f.category).toBe('video'));
     });
 

@@ -370,14 +370,14 @@ describe('§14.10 Hermes Agent independent from ComfyUI', () => {
   it('capabilities do not overlap (Hermes vs ComfyUI vs Cloud)', () => {
     // Hermes 1 个（dialogue）
     // ComfyUI 16 个设计类
-    // Cloud 5 个真支持（text2img/text2video/img2video/dialogue/ai_assistant）
+    // Cloud 8 个真支持（2026-12-23 审计：+oneclick/free/inspiration 文生图兜底，此前有 handler 但未声明 capability）
     // 注意：dialogue 在 Hermes 和 Cloud 中都有（Cloud 是 fallback）— 这是允许的
     expect(HERMES_CHAT_FEATURES.size + COMFYUI_DESIGN_FEATURES.size).toBeGreaterThanOrEqual(17);
     expect(minimaxAdapter).toBeDefined();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const supported = (minimaxAdapter as any).MINIMAX_SUPPORTED_FEATURES as string[] | undefined;
     expect(supported).toBeDefined();
-    expect(supported!.length).toBe(5);
+    expect(supported!.length).toBe(8);
   });
 });
 

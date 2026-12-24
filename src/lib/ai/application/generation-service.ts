@@ -132,6 +132,8 @@ function isKnownServiceType(value: string): value is AIServiceType {
     'removebg', 'upscale', 'watermark', 'sketch', 'blend',
     'oneclick', 'multiview', 'free', 'text2video', 'img2video',
     'tryon', 'dialogue', 'ai-assistant',
+    'relief-lines', 'jcad-convert', 'inspiration',
+    'img2video-v2', 'video-sd25', 'vector-line',
   ];
   return known.includes(value as AIServiceType);
 }
@@ -183,6 +185,19 @@ class GenerationService {
         code: 'INVALID_INPUT',
         message: `普通用户不可指定底层资源: ${foundForbidden.join(', ')}。请仅提交 featureId + 业务参数`,
       };
+    }
+
+    // 1.6 未实现功能明确禁用引导（2026-12-23 审计）：不入队、不预扣算力、不假成功。
+    // 这些功能缺的不是 Key，而是真工作流/工程转换/provider，补齐后从此表移除即可启用。
+    const UNIMPLEMENTED: Record<string, string> = {
+      'relief-lines': '带线浮雕尚未接通：缺高度图+矢量线（VS3D/JDP/DXF）真工作流。请先在管理后台为该功能配置并激活 ComfyUI 工作流，开发接通后再启用；当前可用「图片转浮雕」。',
+      'jcad-convert': 'JCAD格式转换尚未接通：缺 .jcd→STL/OBJ/GLB 工程转换程序（非生图，ComfyUI/MiniMax 无法完成），需接入本地转换工具后启用。',
+      'vector-line': '图转矢量线尚未接通：缺 DXF/AI 矢量输出实现，需接入矢量化工作流/程序后启用。',
+      'img2video-v2': '图转视频V2尚未接通：缺首尾帧视频 provider 接入。当前可用「图转视频V1」。',
+      'video-sd25': 'SD 2.5视频尚未接通：缺 SD2.5 provider（配音/音效/链式超分）接入。当前可用「SD 2.0视频」。',
+    };
+    if (UNIMPLEMENTED[featureId]) {
+      return { success: false, code: 'FEATURE_NOT_IMPLEMENTED', message: UNIMPLEMENTED[featureId] };
     }
 
     // 2. 算力预扣（前置检查，不落账——落账在任务完成时 consume）

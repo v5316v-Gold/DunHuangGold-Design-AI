@@ -58,7 +58,7 @@ async function saveWorkRecord({
   const videoUrl: string | null =
     (output.videoUrl as string) || (output.video_url as string) || null;
 
-  const isVideo = ['text2video', 'img2video'].includes(featureId);
+  const isVideo = ['text2video', 'img2video', 'img2video-v2', 'video-sd25'].includes(featureId);
   const is3D = ['relief', 'image3d', '2dto3d', 'stereo'].includes(featureId);
 
   const rawInputImage = params.image as string | undefined;
@@ -152,8 +152,12 @@ const worker = new Worker(
           mime: a.mime,
           metadata: a.metadata,
         })),
-        // 兼容旧前端：imageUrl 指向第一个产物
-        imageUrl: firstArtifact?.url ?? null,
+        // 兼容旧前端：imageUrl 指向第一个图片产物（视频不冒充图片）
+        imageUrl:
+          artifacts.find((a) => a.mime?.startsWith('image'))?.url ??
+          (firstArtifact?.mime?.startsWith('video') ? null : firstArtifact?.url ?? null),
+        videoUrl:
+          artifacts.find((a) => a.mime?.startsWith('video'))?.url ?? null,
         modelUrl:
           artifacts.find((a) => a.mime?.includes('glb') || a.url?.includes('.glb'))?.url ??
           null,

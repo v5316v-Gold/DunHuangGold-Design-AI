@@ -97,6 +97,14 @@ const featureApiPathMap: Record<string, string> = {
 
   // 佩戴效果 (2026-08-03 闭环:独立 API 路由,避免与 image-generate 互窜)
   tryon: '/api/ai/generate-async',
+
+  // 创觉覆盖新增 6 功能（2026-12-23 审计补齐）
+  'relief-lines': '/api/ai/generate-async',
+  'jcad-convert': '/api/ai/generate-async',
+  inspiration: '/api/ai/generate-async',
+  'img2video-v2': '/api/ai/generate-async',
+  'video-sd25': '/api/ai/generate-async',
+  'vector-line': '/api/ai/generate-async',
 };
 
 /**

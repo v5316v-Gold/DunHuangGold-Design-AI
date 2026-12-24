@@ -290,6 +290,55 @@ export async function minimaxVideoQuery(taskId: string): Promise<{
   };
 }
 
+/**
+ * 视频文件下载地址
+ * GET /v1/files/retrieve?file_id=xxx → file.download_url
+ * （待 MINIMAX_API_KEY 真机验证）
+ */
+export async function minimaxFileDownloadUrl(fileId: string): Promise<string> {
+  const apiKey = process.env.MINIMAX_API_KEY;
+  if (!apiKey) throw new Error('MINIMAX_API_KEY 未配置');
+  const response = await fetch(
+    `${MINIMAX_API_BASE}/files/retrieve?file_id=${encodeURIComponent(fileId)}`,
+    { headers: { 'Authorization': `Bearer ${apiKey}` } }
+  );
+  const data = (await response.json()) as {
+    file?: { download_url?: string };
+    download_url?: string;
+  };
+  const url = data.file?.download_url || data.download_url;
+  if (!response.ok || !url) {
+    throw new Error(`MiniMax 文件地址获取失败 HTTP ${response.status}`);
+  }
+  return url;
+}
+
+/**
+ * 轮询视频任务直到 Success/Failed/超时，成功返回可播放 download_url。
+ * 超时或失败抛错——绝不把 pending 任务当成功结果返回。
+ */
+export async function minimaxVideoWait(
+  taskId: string,
+  opts: { intervalMs?: number; maxWaitMs?: number } = {}
+): Promise<string> {
+  const intervalMs = opts.intervalMs ?? 5000;
+  const deadline = Date.now() + (opts.maxWaitMs ?? 105_000);
+  for (;;) {
+    const q = await minimaxVideoQuery(taskId);
+    if (q.status === 'Success') {
+      if (!q.file_id) throw new Error('MiniMax 视频完成但未返回 file_id');
+      return minimaxFileDownloadUrl(q.file_id);
+    }
+    if (q.status === 'Failed') {
+      throw new Error(`MiniMax 视频生成失败（task ${taskId}）`);
+    }
+    if (Date.now() + intervalMs > deadline) {
+      throw new Error(`MiniMax 视频生成超时未完成（task ${taskId}，状态 ${q.status}），请稍后重试`);
+    }
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
+}
+
 // ==================== 语音合成 TTS ====================
 
 /**

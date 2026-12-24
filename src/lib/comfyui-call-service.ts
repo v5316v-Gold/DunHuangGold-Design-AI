@@ -32,6 +32,7 @@ export interface ComfyUICallOptions {
   seed?: number;
   count?: number;
   model?: string;
+  sampler?: string;
   [key: string]: any;
 }
 
@@ -67,7 +68,7 @@ export interface WorkflowConfig {
     sampler?: string;
     denoise?: string;
     outputImage?: string;
-    [key: string]: string | undefined;
+    [key: string]: string | [string, number] | undefined;
   };
   defaultParams: {
     width?: number;
@@ -211,7 +212,7 @@ async function waitForCompletion(
 /**
  * 注入参数到工作流节点
  */
-function injectParamsToWorkflow(
+export function injectParamsToWorkflow(
   workflow: Record<string, any>,
   nodeMapping: WorkflowConfig['nodeMapping'],
   options: ComfyUICallOptions,
@@ -238,7 +239,10 @@ function injectParamsToWorkflow(
   }
 
   // 遍历节点映射，注入参数
-  for (const [paramName, nodeId] of Object.entries(nodeMapping)) {
+  // nodeMapping 值可能是字符串 nodeId，也可能是 bundle 写入的 [nodeId, slot]
+  let promptInjected = false;
+  for (const [paramName, mapped] of Object.entries(nodeMapping)) {
+    const nodeId = Array.isArray(mapped) ? mapped[0] : mapped;
     if (!nodeId || nodeId === '') continue;
 
     const node = modified[nodeId];
@@ -246,14 +250,28 @@ function injectParamsToWorkflow(
 
     switch (paramName) {
       case 'prompt':
-        node.inputs.positive = finalPrompt;
+        // CLIPTextEncode 的真字段是 text；KSampler.positive 是连线，绝不能覆盖
+        if ('text' in node.inputs || node.class_type === 'CLIPTextEncode') {
+          node.inputs.text = finalPrompt;
+          promptInjected = true;
+        } else if (typeof node.inputs.positive === 'string') {
+          node.inputs.positive = finalPrompt;
+          promptInjected = true;
+        }
         break;
       case 'negativePrompt':
-        node.inputs.negative_prompt = finalNegativePrompt;
-        node.inputs.text = finalNegativePrompt;
+        if ('text' in node.inputs || node.class_type === 'CLIPTextEncode') {
+          node.inputs.text = finalNegativePrompt;
+        } else if (typeof node.inputs.negative === 'string') {
+          node.inputs.negative = finalNegativePrompt;
+        }
         break;
       case 'inputImage':
-        node.inputs.image = options.inputImage;
+      case 'image':
+        if (options.inputImage !== undefined) node.inputs.image = options.inputImage;
+        break;
+      case 'sampler':
+        node.inputs.sampler_name = options.sampler || defaultParams.sampler || node.inputs.sampler_name;
         break;
       case 'width':
         node.inputs.width = options.width || defaultParams.width || 512;
@@ -270,9 +288,12 @@ function injectParamsToWorkflow(
       case 'seed':
         node.inputs.seed = options.seed ?? Math.floor(Math.random() * 9999999999);
         break;
-      case 'model':
-        node.inputs.ckpt_name = options.model || defaultParams.model || '';
+      case 'model': {
+        const modelName = options.model || defaultParams.model;
+        if (modelName && 'ckpt_name' in node.inputs) node.inputs.ckpt_name = modelName;
+        else if (modelName && 'unet_name' in node.inputs) node.inputs.unet_name = modelName;
         break;
+      }
       case 'denoise':
         node.inputs.denoise = options.denoise || defaultParams.denoise || 1.0;
         break;
@@ -283,6 +304,16 @@ function injectParamsToWorkflow(
         if (options[paramName] !== undefined) {
           node.inputs[paramName] = options[paramName];
         }
+    }
+  }
+
+  // 兜底：映射缺失/节点对不上时，替换工作流里的 {{prompt}} 占位符，
+  // 避免把占位符原样提交给 ComfyUI
+  if (!promptInjected && finalPrompt) {
+    for (const node of Object.values(modified) as any[]) {
+      if (node?.inputs && typeof node.inputs.text === 'string' && node.inputs.text.includes('{{prompt}}')) {
+        node.inputs.text = node.inputs.text.replaceAll('{{prompt}}', finalPrompt);
+      }
     }
   }
 
