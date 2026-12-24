@@ -94,6 +94,12 @@ export function GenerationTaskProvider({ children }: { children: React.ReactNode
         if (task.status === 'completed' || task.status === 'failed' || task.status === 'cancelled') {
           return task.endTime && (now - task.endTime) < 30 * 60 * 1000;
         }
+        // generating 超过 15 分钟视为中断（服务重启/任务丢失），不再恢复成永久 0%
+        if (task.status === 'generating' && task.startTime && (now - task.startTime) > 15 * 60 * 1000) {
+          task.status = 'failed';
+          task.error = '任务中断（服务重启），请重新提交';
+          task.endTime = now;
+        }
         return true;
       })
     );
