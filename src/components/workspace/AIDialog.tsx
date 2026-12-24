@@ -451,7 +451,7 @@ export default function AIDialog({ power, onDeductPower }: AIDialogProps) {
           credentials: 'include', // 显式带 cookie（同源默认会带，但显式更稳）
           body: JSON.stringify({
             messages: messagesToSend,
-            provider: 'hermes', // 接入 Windows 本机 Hermes Agent
+            // provider 不写死：由 DunHuangGold-Config/agent/agent.json 的 backend 决定
             ...(currentServerConvId ? { conversationId: currentServerConvId } : {}),
             model: params.model,
             temperature: params.temperature,
